@@ -64,25 +64,38 @@ public class AlarmActivity extends Activity {
         String kind = alarm.optString("kind", "task");
         boolean doneKind = "task".equals(kind) || "habit".equals(kind);
 
+        // everything sits in one column in the middle of the screen
+        LinearLayout screen = new LinearLayout(this);
+        screen.setGravity(Gravity.CENTER);
+        screen.setBackgroundColor(BG);
+        screen.setPadding(dp(28), dp(24), dp(28), dp(24));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setBackgroundColor(BG);
-        int pad = dp(32);
-        root.setPadding(pad, dp(110), pad, dp(40));
+        int w = Math.min(getResources().getDisplayMetrics().widthPixels - dp(56), dp(360));
+        screen.addView(root, new LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         String time = new SimpleDateFormat("h:mm", Locale.getDefault())
                 .format(new Date(alarm.optLong("at", System.currentTimeMillis())));
         String ampm = new SimpleDateFormat("a", Locale.getDefault())
                 .format(new Date(alarm.optLong("at", System.currentTimeMillis()))).toUpperCase(Locale.getDefault());
-        root.addView(text(time, 96, INK, Typeface.create("sans-serif-thin", Typeface.NORMAL)));
-        TextView ap = text(ampm, 14, accent, Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        ap.setLetterSpacing(0.25f);
+        TextView ap = text(ampm, 13, accent, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        ap.setLetterSpacing(0.3f);
         root.addView(ap);
+        TextView tm = text(time, 84, INK, Typeface.create("sans-serif-thin", Typeface.NORMAL));
+        tm.setIncludeFontPadding(false);
+        root.addView(tm);
 
-        TextView title = text(details ? alarm.optString("title", "Reminder") : "Reminder", 20, INK,
+        // thin accent line between the time and what it's for
+        View rule = new View(this);
+        rule.setBackgroundColor(accent);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(dp(28), dp(2));
+        rlp.setMargins(0, dp(18), 0, dp(18));
+        root.addView(rule, rlp);
+
+        TextView title = text(details ? alarm.optString("title", "Reminder") : "Reminder", 22, INK,
                 Typeface.create("sans-serif", Typeface.NORMAL));
-        title.setPadding(0, dp(18), 0, 0);
+        title.setMaxLines(3);
         root.addView(title);
         String body = details ? alarm.optString("body", "") : "";
         if (!body.isEmpty()) {
@@ -106,13 +119,10 @@ public class AlarmActivity extends Activity {
             root.addView(show);
         }
 
-        View spacer = new View(this);
-        root.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
-
-        // snooze: soft green pills
-        TextView snoozeLabel = text("SNOOZE", 11, accent, Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        snoozeLabel.setLetterSpacing(0.25f);
-        snoozeLabel.setPadding(0, 0, 0, dp(8));
+        // snooze: soft green pills, right under the details
+        TextView snoozeLabel = text("SNOOZE", 11, MUTED, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        snoozeLabel.setLetterSpacing(0.3f);
+        snoozeLabel.setPadding(0, dp(44), 0, dp(10));
         root.addView(snoozeLabel);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -125,7 +135,7 @@ public class AlarmActivity extends Activity {
                 finish();
             }));
         }
-        root.addView(row);
+        root.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         // Dismiss, with Completed beside it for tasks and habits
         LinearLayout last = new LinearLayout(this);
@@ -143,8 +153,8 @@ public class AlarmActivity extends Activity {
                 finish();
             }));
         }
-        root.addView(last);
-        setContentView(root);
+        root.addView(last, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(screen);
     }
 
     private void cancelNotification() {
