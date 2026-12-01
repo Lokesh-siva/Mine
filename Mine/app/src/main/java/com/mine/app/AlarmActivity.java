@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -32,11 +33,54 @@ public class AlarmActivity extends Activity {
 
     private JSONObject alarm;
     private int nid;
+    private static final java.util.Set<AlarmActivity> open = new java.util.HashSet<>();
+    private static int resumed;
+
+    /** A side button dismissed the alarm: close any alarm screen. */
+    static void closeAll() {
+        for (AlarmActivity a : new java.util.ArrayList<>(open)) a.finish();
+    }
+
+    static boolean showing() {
+        return resumed > 0;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed++;
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = Math.max(0, resumed - 1);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        open.remove(this);
+        super.onDestroy();
+    }
+
+    /** Volume buttons (and the camera key) dismiss the alarm. */
+    @Override
+    public boolean onKeyDown(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_CAMERA) {
+            if (alarm != null) {
+                cancelNotification();
+                finish();
+            }
+            return true;
+        }
+        return super.onKeyDown(code, e);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         accent = Theme.accent(this);
+        open.add(this);
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
@@ -158,8 +202,7 @@ public class AlarmActivity extends Activity {
     }
 
     private void cancelNotification() {
-        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        nm.cancel(nid);
+        AlarmRing.done(this, nid);
     }
 
     private TextView text(String s, int sp, int color, Typeface tf) {

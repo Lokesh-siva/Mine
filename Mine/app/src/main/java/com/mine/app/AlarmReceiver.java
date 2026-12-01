@@ -41,9 +41,9 @@ public class AlarmReceiver extends BroadcastReceiver {
             int nid = o.getString("key").hashCode();
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (ACTION_DISMISS.equals(action)) {
-                nm.cancel(nid);
+                AlarmRing.done(c, nid);
             } else if (ACTION_SNOOZE.equals(action)) {
-                nm.cancel(nid);
+                AlarmRing.done(c, nid);
                 AlarmScheduler.snooze(c, o, in.getIntExtra("min", 5));
             } else if (ACTION_FIRE.equals(action)) {
                 show(c, o);
@@ -180,7 +180,6 @@ public class AlarmReceiver extends BroadcastReceiver {
 
         Notification n = b.build();
         n.flags |= Notification.FLAG_INSISTENT;
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.notify(nid, n);
+        AlarmRing.ring(c, nid, n); // posts it and listens for a side button to dismiss
     }
 }

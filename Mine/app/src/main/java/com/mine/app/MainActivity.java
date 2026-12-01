@@ -249,8 +249,7 @@ public class MainActivity extends Activity {
         if (json == null) return;
         try {
             String key = new JSONObject(json).getString("key");
-            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            nm.cancel(key.hashCode());
+            AlarmRing.done(this, key.hashCode());
         } catch (Exception ignored) { }
         pendingAction = json;
         intent.setAction(Intent.ACTION_MAIN);
