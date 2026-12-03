@@ -80,6 +80,7 @@ main{max-width:980px;margin:0 auto;padding:18px 16px 110px}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:.85rem;font-weight:600;white-space:nowrap;color:var(--muted)}
 .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .chip .count{opacity:.7;margin-left:4px;font-weight:500}
+.tasks-chips .chip{flex:1 1 auto;padding:5px 8px;text-align:center}
 .seg{display:inline-flex;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 .seg button{border:0;background:transparent;border-radius:7px;padding:5px 11px;font-weight:600;font-size:.85rem;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
@@ -853,26 +854,33 @@ function addQuick(raw,defDue){
 
 function viewTasks(){
   if(UI.mode!=='calendar') UI.mode='list';
-  if(UI.sel!=='today'&&UI.sel!=='tomorrow') UI.sel='all';
+  if(!['all','today','tomorrow','done'].includes(UI.sel)) UI.sel='all';
   const sel=UI.sel, n=todayS(), tm=ymd(addDays(new Date(),1));
-  const pick=k=>k==='all'?selTasks('all'):k==='tomorrow'?selTasks('tomorrow'):selTasks('today').concat(selTasks('nodate'));
-  const items=sortTasks(pick(sel));
+  const pick=k=>k==='all'||k==='done'||k==='tomorrow'?selTasks(k):selTasks('today').concat(selTasks('nodate'));
+  const items=sel==='done'?pick('done'):sortTasks(pick(sel));
   const modes=`<div class="seg" role="group" aria-label="View">${[['list','List'],['calendar','Calendar']].map(([k,l])=>`<button data-act="mode" data-v="${k}" aria-pressed="${UI.mode===k}">${l}</button>`).join('')}</div>`;
   let body='';
   if(UI.mode==='calendar') body=calendarView();
   else {
-    const chips=`<div class="chips tasks-chips" style="margin-bottom:12px">${[['today','Today'],['tomorrow','Tomorrow']].map(([k,l])=>{const c=pick(k).length;return `<button class="chip" data-act="sel" data-v="${sel===k?'all':k}" aria-pressed="${sel===k}">${l}${c?`<span class="count">${c}</span>`:''}</button>`}).join('')}</div>`;
+    const chips=`<div class="chips tasks-chips" style="margin-bottom:12px">${[['all','All'],['today','Today'],['tomorrow','Tomorrow'],['done','Completed']].map(([k,l])=>{const c=pick(k).length;return `<button class="chip" data-act="sel" data-v="${k}" aria-pressed="${sel===k}">${l}${c?`<span class="count">${c}</span>`:''}</button>`}).join('')}</div>`;
     const quick=`<div class="quick"><input id="quick" placeholder="Add a task${sel==='tomorrow'?' for tomorrow':sel==='today'?' for today':''}" autocomplete="off" aria-label="Add a task"><button class="btn primary sm" data-act="quick-add">Add</button></div><div class="quick-hint" id="quick-hint">${quickHint('')}</div>`;
     let list='';
-    if(!items.length) list=`<div class="empty">Nothing ${sel==='tomorrow'?'for tomorrow':sel==='today'?'for today':'to do'}. Add a task above, type a time like “5pm” and it gets an alarm.</div>`;
+    if(sel==='done'){
+      // completed tasks, newest first, grouped by the day they were done
+      const dd=t=>t.doneAt?ymd(new Date(t.doneAt)):'',yd=ymd(addDays(new Date(),-1)),seen=[];
+      items.forEach(t=>{const d=dd(t);if(!seen.includes(d))seen.push(d)});
+      list=items.length?seen.map(d=>{const gi=items.filter(t=>dd(t)===d);return `<div class="group-title">${d===n?'Today':d===yd?'Yesterday':d?fmtDay(d):'Earlier'} <span class="faint">${gi.length}</span></div>`+gi.map(t=>taskRow(t)).join('')}).join('')
+        :`<div class="empty">No completed tasks yet. Tick a task and it shows up here; tick it again to bring it back.</div>`;
+    }
+    else if(!items.length) list=`<div class="empty">Nothing ${sel==='tomorrow'?'for tomorrow':sel==='today'?'for today':'to do'}. Add a task above, type a time like “5pm” and it gets an alarm.</div>`;
     else {
       const groups=sel==='tomorrow'?[['Tomorrow',()=>true]]:[['Overdue',t=>isOver(t),'over'],['Today',t=>t.due===n],['Tomorrow',t=>t.due===tm],['Later',t=>t.due>tm],['No date',t=>!t.due]];
       const used=new Set();
       groups.forEach(([g,f,cls])=>{const gi=items.filter(t=>!used.has(t.id)&&f(t));gi.forEach(t=>used.add(t.id));if(gi.length) list+=`<div class="group-title ${cls||''}">${g} <span class="faint">${gi.length}</span></div>`+gi.map(t=>taskRow(t)).join('')});
     }
-    body=chips+quick+list;
+    body=chips+(sel==='done'?'':quick)+list;
   }
-  return `<div class="page-head"><div><h1>${UI.mode==='calendar'?'Calendar':sel==='all'?'All tasks':selName(sel)}</h1><div class="sub">${UI.mode==='list'?items.length+' open task'+(items.length===1?'':'s'):''}</div></div>${modes}</div>
+  return `<div class="page-head"><div><h1>${UI.mode==='calendar'?'Calendar':sel==='all'?'All tasks':selName(sel)}</h1><div class="sub">${UI.mode==='list'?items.length+(sel==='done'?' completed':' open task'+(items.length===1?'':'s')):''}</div></div>${modes}</div>
   <div class="tasks-layout"><div class="sidelist"></div><div>${body}</div></div>
   <button class="fab" data-act="new-task" aria-label="New task">${I.plus}</button>`;
 }
