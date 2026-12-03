@@ -262,6 +262,13 @@ public class Bridge {
         });
     }
 
+    /** Live workout notification (current exercise, next, rest countdown); empty string clears it. */
+    @JavascriptInterface
+    public void workoutStatus(String json) {
+        Context c = activity.getApplicationContext();
+        activity.runOnUiThread(() -> Workout.update(c, json));
+    }
+
     @JavascriptInterface
     public String saveFile(String name, String content) {
         try {
