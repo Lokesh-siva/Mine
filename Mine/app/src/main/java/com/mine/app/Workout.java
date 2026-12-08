@@ -137,7 +137,7 @@ final class Workout {
         nm.notify(NID, b.build());
     }
 
-    /** Rest is over: vibrate and play three loud beeps, lowering any music while they play. Once per rest. */
+    /** Rest is over: vibrate and play the usual rest beep, lowering any music while it plays. Once per rest. */
     static void chime(Context c, long restEnd) {
         synchronized (Workout.class) {
             if (restEnd != 0 && restEnd == chimed) return;
@@ -151,10 +151,10 @@ final class Workout {
     private static void beeps(Context c) {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         // Music playing: play over it like navigation directions (same headphones/speaker, music ducks).
-        // Nothing playing: use the alarm volume, which is usually much louder than media.
+        // Nothing playing: plain media sound, like the in-app beep always was.
         boolean music = am.isMusicActive();
         AudioAttributes aa = new AudioAttributes.Builder()
-                .setUsage(music ? AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE : AudioAttributes.USAGE_ALARM)
+                .setUsage(music ? AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE : AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
         AudioFocusRequest focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -188,9 +188,9 @@ final class Workout {
         }
     }
 
-    /** Three short, bright beeps (the last one longer), full volume, with soft edges so they don't click. */
+    /** The original rest-done beep from the page (988 Hz, 160 ms each, 220 ms apart), with soft edges so it doesn't click. */
     private static short[] tones(int rate) {
-        int[][] parts = {{1320, 160}, {0, 110}, {1320, 160}, {0, 110}, {1760, 380}}; // {Hz, ms}
+        int[][] parts = {{988, 160}, {0, 60}, {988, 160}, {0, 60}, {988, 160}}; // {Hz, ms}
         int total = 0;
         for (int[] p : parts) total += rate * p[1] / 1000;
         short[] out = new short[total];
@@ -200,7 +200,7 @@ final class Workout {
             for (int i = 0; i < n; i++, k++) {
                 if (p[0] == 0) continue;
                 double env = Math.min(1.0, Math.min(i, n - 1 - i) / (double) fade);
-                out[k] = (short) (Math.sin(2 * Math.PI * p[0] * i / rate) * env * 0.95 * Short.MAX_VALUE);
+                out[k] = (short) (Math.sin(2 * Math.PI * p[0] * i / rate) * env * 0.6 * Short.MAX_VALUE);
             }
         }
         return out;

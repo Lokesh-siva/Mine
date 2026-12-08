@@ -2038,6 +2038,35 @@ const INB=[
   {n:'Ground: steady run + core',e:'🌳',day:'Sun',cardio:1,x:[]},
   {n:'Rest or recovery walk',e:'😴',day:'Mon',rest:1,x:[]}
 ];
+// Starting weight for 3 × 15 at 97 kg body weight, how much it goes up each week, the plate/dumbbell step, and a ceiling.
+// ea: per dumbbell (one in each hand). Machines and cables: the stack. Hip thrust: bar + plates.
+const IBKG={
+  'incline-db-press':[8,1,1,22,1],'db-bench':[10,1,1,26,1],'db-shoulder-press':[7,.5,1,16,1],'lateral-raise':[3,.25,1,8,1],
+  'triceps-pushdown':[15,1.25,2.5,35],'oh-triceps':[8,.5,1,18],'cable-crunch':[20,1.25,2.5,45],
+  'goblet-squat':[12,1,1,30],'db-rdl':[10,1,1,26,1],'walking-lunge':[4,.5,1,14,1],'leg-curl':[20,2.5,2.5,50],'leg-extension':[20,2.5,2.5,55],
+  'calf-raise':[30,2.5,2.5,80],'woodchop':[10,1.25,2.5,25],
+  'lat-pulldown':[30,2.5,2.5,65],'seated-row':[30,2.5,2.5,65],'chest-row':[8,1,1,22,1],'face-pull':[12.5,1.25,2.5,27.5],
+  'db-curl':[6,.5,1,14,1],'hammer-curl':[7,.5,1,16,1],'russian-twist':[5,.25,2.5,10],
+  'leg-press':[60,5,5,150],'machine-chest-press':[25,2.5,2.5,60],'close-pulldown':[30,2.5,2.5,65],'hip-thrust':[30,2.5,2.5,80],
+  'machine-shoulder-press':[20,2.5,2.5,45],'farmers-carry':[16,1,2,32,1]
+};
+const ibDeloadW=w=>w===12||w===18;
+// Weight for an exercise in week w. Planned weekly build-up until you've logged it; after that it follows you:
+// all 3 sets of 15 last time → one step heavier, missed reps → same weight again. Deload weeks use about 80%.
+function ibKg(ex,w,seq){
+  const t=IBKG[ex]; if(!t) return null;
+  const [start,inc,step,max]=t,dn=x=>Math.floor(x/step+1e-9)*step,r=x=>Math.round(x*100)/100;
+  let kg=Math.min(max,dn(start+inc*(w-1-(w>12)-(w>18))));
+  let last=null;
+  S.gym.logs.forEach(l=>{if(l.prog!=='inbody'||l.seq==null||!(l.seq<seq)||ibDeloadW(Math.floor(l.seq/7)+1))return;
+    const it=(l.items||[]).find(z=>z.ex===ex&&z.sets&&z.sets.some(q=>+q.w>0));
+    if(it&&(!last||l.seq>last.seq))last={seq:l.seq,sets:it.sets}});
+  if(last){const lw=Math.max(...last.sets.map(q=>+q.w||0)),top=last.sets.filter(q=>+q.w===lw);
+    kg=top.every(q=>+q.r>=15)?r(lw+step):lw}
+  if(ibDeloadW(w)) kg=Math.max(step,dn(kg*.8));
+  return r(kg);
+}
+const ibHeavy=()=>(((S.gym.body||[]).filter(b=>b.w).sort((a,c)=>a.date<c.date?1:-1)[0]||{}).w||INBODY.w)>90; // jumping is hard on the knees above ~90 kg
 // How the 7-day plan builds up: always 3 × 15; the weight goes up, the rest gets shorter, the finisher gets longer
 function ibLevel(w){
   const L=(n,o)=>Object.assign({w,name:n,sets:3,reps:'15',rest:60,fin:15,deload:false,heavy:false},o);
@@ -2057,11 +2086,12 @@ function inbodyDay(d,w){
   // Saturday at the ground: the hard cardio day
   if(d===4){
     const runs=[[6,60,120],[8,60,90],[10,60,60],[8,90,60]][st];
-    const circ=[[st>=2?'jump-squat':'bw-squat',st>=2?'12':'15'],['push-up',st?'15':'15 (knees if needed)'],['reverse-lunge','15 per leg'],['glute-bridge','15'],['mountain-climber','15 per side']]
-      .concat(st?[['burpee',['','8','10','12'][st]]]:[],[['plank',['30 sec','40 sec','50 sec','60 sec'][st]]]);
+    const hv=ibHeavy();
+    const circ=[[st>=2&&!hv?'jump-squat':'bw-squat',st>=2&&!hv?'12':'15'],['push-up',st?'15':'15 (knees if needed)'],['reverse-lunge','15 per leg'],['glute-bridge','15'],['mountain-climber','15 per side']]
+      .concat(st&&!hv?[['burpee',['','8','10','12'][st]]]:[],[['plank',['30 sec','40 sec','50 sec','60 sec'][st]]]);
     return {kind:'cardio',title:f.n,emoji:f.e,circuit:R,items:[{ex:'jog',mins:10,note:'10 min slow jog around the ground: easy pace, you can still talk'},iv(...runs,'fast run','walk'),
       ...circ.map(([ex,reps])=>({ex,sets:R,reps,rest:0})),cool],
-      note:`At the school ground, no equipment. Slow jog laps, then fast runs with walking breaks (about 8 out of 10 effort), then ${R} rounds of the circuit on the grass: no rest between moves, 1 minute between rounds.`+(lv.deload?' Lighter week: go a bit easier on the runs.':'')};
+      note:`At the school ground, no equipment. Slow jog laps, then fast runs with walking breaks (about 8 out of 10 effort), then ${R} rounds of the circuit on the grass: no rest between moves, 1 minute between rounds.`+(hv?' No jumping moves until you’re under 90 kg, to go easy on your knees.':'')+(lv.deload?' Lighter week: go a bit easier on the runs.':'')};
   }
   // Sunday at the ground: long and easy (fat-burning pace), then core
   if(d===5){
@@ -2078,10 +2108,11 @@ function inbodyDay(d,w){
       note:'Optional. Full rest is fine: recovery is when your body adjusts. If you feel like moving, do an easy walk and loosen up. Sleep 7–8 hours and keep your protein up. Tuesday you’re back at the gym.'};
   }
   // Tue–Fri at the gym: 3 × 15 with weights, short rests, then an incline walk to burn fat
-  const items=f.x.map(([ex,reps])=>({ex,sets:lv.sets,reps:reps||lv.reps,rest:lv.rest}))
+  const seq=(w-1)*7+d;
+  const items=f.x.map(([ex,reps])=>({ex,sets:lv.sets,reps:reps||lv.reps,rest:lv.rest,kg:ibKg(ex,w,seq),ea:IBKG[ex]&&IBKG[ex][4]?1:0}))
     .concat([{ex:'incline-walk',mins:lv.fin,note:`${lv.fin} min incline walk (incline 8–12, 4.5–5.5 km/h), or a slow jog`}]);
   return {kind:'gym',title:f.n,emoji:f.e,circuit:0,items,
-    note:`3 sets of 15 with weights on every exercise, ${lv.rest} s rest, then ${lv.fin} minutes of incline walking. `+(w<=2?'Light weights: learn each movement.':lv.deload?'Lighter week: about 80% of your usual weights.':'Pick a weight where reps 12–15 are hard but clean. Got all 3 × 15? Go one step heavier next time.')};
+    note:`3 sets of 15 with weights on every exercise, ${lv.rest} s rest, then ${lv.fin} minutes of incline walking. `+(w<=2?'Light weights: learn each movement.':lv.deload?'Lighter week: about 80% of your usual weights.':'The kg is filled in for you and goes up each week. Got all 3 × 15? It goes one step heavier next time; missed reps keeps the same weight. Change the box if it feels wrong.')};
 }
 function fiveDay(d,w){
   const f=FIVE[d],lv=fiveLevel(w),R=lv.rounds,warm={ex:'warmup-bike',mins:5,note:'5 min easy on the bike'};
@@ -2181,7 +2212,7 @@ function gymItemLine(it,circ){
   const t=it.type||exType(it.ex);
   if(it.rounds) return it.note||`${it.rounds} × ${it.work}s hard / ${it.rest}s easy`;
   if(it.mins) return it.note||`${it.mins} min`;
-  return `${circ?'':it.sets+' × '}${it.reps}${t==='reps'&&!/per|sec|m$/.test(it.reps)?' reps':''}${it.rest?' · rest '+it.rest+'s':''}`;
+  return `${circ?'':it.sets+' × '}${it.reps}${t==='reps'&&!/per|sec|m$/.test(it.reps)?' reps':''}${it.kg?' · '+it.kg+' kg'+(it.ea?' each':''):''}${it.rest?' · rest '+it.rest+'s':''}`;
 }
 // Best and last sets for an exercise across saved workouts
 function gymHist(ex){const out=[];S.gym.logs.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(l=>(l.items||[]).forEach(it=>{if(it.ex===ex&&it.sets&&it.sets.length)out.push({date:l.date,sets:it.sets})}));return out}
@@ -2390,7 +2421,7 @@ const gymByKey=k=>String(k).startsWith('h:')?gymHome(String(k).slice(2)):gymSeq(
 function gymStart(key){
   gymInit();key=String(key);const x=gymByKey(key); if(!x) return;
   const go=()=>{
-    if(!S.gym.cur||S.gym.cur.key!==key) S.gym.cur={key,seq:x.home?null:x.seq,home:x.home||null,started:Date.now(),at:0,restEnd:0,tm:null,items:x.items.map(it=>({ex:it.ex,sets:[...Array(it.sets||1)].map(()=>({w:'',r:'',done:false}))}))};
+    if(!S.gym.cur||S.gym.cur.key!==key) S.gym.cur={key,seq:x.home?null:x.seq,home:x.home||null,started:Date.now(),at:0,restEnd:0,tm:null,items:x.items.map(it=>({ex:it.ex,sets:[...Array(it.sets||1)].map(()=>({w:it.kg?String(it.kg):'',r:'',done:false}))}))};
     Store.mark('gym'); closeModal();
     let el=$('#gymplay'); if(!el){el=document.createElement('div');el.id='gymplay';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el)}
     el.classList.add('open');document.body.classList.add('modal-open','gp-open');
@@ -2491,6 +2522,7 @@ function gpFill(i,s){
   const it=gpSess().items[i],set=S.gym.cur.items[i].sets[s],t=it.type||exType(it.ex);
   if(t==='reps'&&set.r===''){const m=String(it.reps).match(/\d+/g);if(m)set.r=m[m.length>1?1:0]}
   if(t==='hold'&&set.r===''){const m=String(it.reps).match(/\d+/);if(m)set.r=m[0]}
+  if(set.w===''&&it.kg)set.w=String(it.kg);
   if(set.w===''){const l=gymLast(it.ex);if(l){const ls=l.sets[Math.min(s,l.sets.length-1)];if(ls&&ls.w)set.w=ls.w}}
 }
 function gpAllDone(i){
