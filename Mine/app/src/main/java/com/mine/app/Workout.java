@@ -6,6 +6,11 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,6 +29,7 @@ final class Workout {
     private static final int NID = 7800;
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static Runnable ticker;
+    private static long chimed = 0; // the rest that already got its sound (the page and the ticker can both report it)
 
     private Workout() { }
 
@@ -42,7 +48,7 @@ final class Workout {
             nm.cancel(NID);
             return;
         }
-        post(c, o, false);
+        post(c, o);
         if (o.optLong("restEnd") > System.currentTimeMillis()) {
             // tick the rest countdown once a second (the Now Bar shows it), then switch back to the exercise
             final JSONObject cur = o;
@@ -55,11 +61,12 @@ final class Workout {
                         try {
                             JSONObject done = new JSONObject(cur.toString());
                             done.put("restEnd", 0);
-                            post(c, done, true);
+                            post(c, done);
+                            chime(c, cur.optLong("restEnd"));
                         } catch (Exception ignored) { }
                         return;
                     }
-                    post(c, cur, false);
+                    post(c, cur);
                     H.postDelayed(this, ((left - 1) % 1000) + 1); // the moment the shown second changes
                 }
             };
@@ -86,7 +93,7 @@ final class Workout {
         return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
     }
 
-    private static void post(Context c, JSONObject o, boolean restJustEnded) {
+    private static void post(Context c, JSONObject o) {
         channel(c);
         long now = System.currentTimeMillis();
         long restEnd = o.optLong("restEnd");
@@ -128,7 +135,75 @@ final class Workout {
 
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         nm.notify(NID, b.build());
-        if (restJustEnded) buzz(c);
+    }
+
+    /** Rest is over: vibrate and play three loud beeps, lowering any music while they play. Once per rest. */
+    static void chime(Context c, long restEnd) {
+        synchronized (Workout.class) {
+            if (restEnd != 0 && restEnd == chimed) return;
+            chimed = restEnd;
+        }
+        Context app = c.getApplicationContext();
+        buzz(app);
+        new Thread(() -> beeps(app)).start();
+    }
+
+    private static void beeps(Context c) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        // Music playing: play over it like navigation directions (same headphones/speaker, music ducks).
+        // Nothing playing: use the alarm volume, which is usually much louder than media.
+        boolean music = am.isMusicActive();
+        AudioAttributes aa = new AudioAttributes.Builder()
+                .setUsage(music ? AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE : AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        AudioFocusRequest focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(aa)
+                .build();
+        AudioTrack t = null;
+        try {
+            am.requestAudioFocus(focus);
+            int rate = 44100;
+            short[] pcm = tones(rate);
+            t = new AudioTrack.Builder()
+                    .setAudioAttributes(aa)
+                    .setAudioFormat(new AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(rate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build())
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(pcm.length * 2)
+                    .build();
+            t.write(pcm, 0, pcm.length);
+            t.play();
+            Thread.sleep(pcm.length * 1000L / rate + 200);
+        } catch (Exception ignored) {
+        } finally {
+            if (t != null) {
+                try { t.stop(); } catch (Exception ignored) { }
+                t.release();
+            }
+            am.abandonAudioFocusRequest(focus);
+        }
+    }
+
+    /** Three short, bright beeps (the last one longer), full volume, with soft edges so they don't click. */
+    private static short[] tones(int rate) {
+        int[][] parts = {{1320, 160}, {0, 110}, {1320, 160}, {0, 110}, {1760, 380}}; // {Hz, ms}
+        int total = 0;
+        for (int[] p : parts) total += rate * p[1] / 1000;
+        short[] out = new short[total];
+        int k = 0;
+        for (int[] p : parts) {
+            int n = rate * p[1] / 1000, fade = rate * 8 / 1000;
+            for (int i = 0; i < n; i++, k++) {
+                if (p[0] == 0) continue;
+                double env = Math.min(1.0, Math.min(i, n - 1 - i) / (double) fade);
+                out[k] = (short) (Math.sin(2 * Math.PI * p[0] * i / rate) * env * 0.95 * Short.MAX_VALUE);
+            }
+        }
+        return out;
     }
 
     private static void buzz(Context c) {

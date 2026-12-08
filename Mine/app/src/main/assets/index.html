@@ -2469,7 +2469,7 @@ const gpResting=()=>!!(S.gym.cur&&!S.gym.cur.finished&&S.gym.cur.restEnd>Date.no
 function gpTick(){
   const c=S.gym.cur; if(!c||c.finished) return;
   const ck=$('#gp-clock'); if(ck) ck.textContent=mmss((Date.now()-c.started)/1000);
-  if(c.restEnd){const left=(c.restEnd-Date.now())/1000,rv=$('#gp-rv');if(left<=0){c.restEnd=0;gpBeep(3);gpRender();return}if(rv)rv.textContent=mmss(left);const rb=$('#gp-rb');if(rb)rb.style.width=Math.max(0,Math.min(100,left/(c.restLen||1)*100))+'%';if(left<=3.2&&left>2.9)gpBeep(1)}
+  if(c.restEnd){const left=(c.restEnd-Date.now())/1000,rv=$('#gp-rv');if(left<=0){const re=c.restEnd;c.restEnd=0;let nat=false;if(NATIVE){try{window.MineNative.restChime(re);nat=true}catch(e){}}if(!nat)gpBeep(3);gpRender();return}if(rv)rv.textContent=mmss(left);const rb=$('#gp-rb');if(rb)rb.style.width=Math.max(0,Math.min(100,left/(c.restLen||1)*100))+'%';if(left<=3.2&&left>2.9)gpBeep(1)}
   if(c.hold){const left=(c.hold.end-Date.now())/1000,hv=$('#gp-hv');if(left<=0){c.hold=null;gpBeep(3);if(hv)hv.textContent='Done!';gpNotify()}else if(hv)hv.textContent=mmss(left)}
   const tm=c.tm; if(tm){
     const x=gpSess(),it=x.items[tm.i],el=tm.acc+(tm.run?(Date.now()-tm.from)/1000:0),tv=$('#gp-tv'),tl=$('#gp-tl');

@@ -269,6 +269,12 @@ public class Bridge {
         activity.runOnUiThread(() -> Workout.update(c, json));
     }
 
+    /** The rest timer ran out while the app is open: the same loud beeps as in the background. */
+    @JavascriptInterface
+    public void restChime(double restEnd) {
+        Workout.chime(activity.getApplicationContext(), (long) restEnd);
+    }
+
     @JavascriptInterface
     public String saveFile(String name, String content) {
         try {
