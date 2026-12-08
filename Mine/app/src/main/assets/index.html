@@ -242,8 +242,10 @@ body.gp-open #modal{z-index:58} /* confirm boxes show above the workout */
 .gtimer-v{font-family:var(--display);font-size:3.4rem;font-weight:800;margin:4px 0 12px;letter-spacing:-.02em}
 .gtimer-v.hard{color:var(--accent)}
 .gp-nav{display:flex;align-items:center;gap:10px;margin-top:14px}
-.gp-rest{position:fixed;inset:0;z-index:57;background:color-mix(in srgb,var(--bg) 94%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
-.gp-rest-v{font-family:var(--display);font-size:5.5rem;font-weight:800;color:var(--accent);line-height:1;margin:8px 0}
+.gp-rest{margin-top:12px;background:var(--soft);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:14px;padding:14px 16px;text-align:center;scroll-margin:16px}
+.gp-rest-v{font-family:var(--display);font-size:3.2rem;font-weight:800;color:var(--accent);line-height:1;margin:4px 0 6px}
+.gp-rest-bar{height:4px;border-radius:2px;background:var(--surface2);margin:8px 0 2px;overflow:hidden}.gp-rest-bar i{display:block;height:100%;background:var(--accent);transition:width .25s linear}
+.gp-locked{opacity:.45;pointer-events:none;user-select:none}
 .gpr{background:var(--soft);border-radius:12px;padding:10px 12px;margin:6px 0;text-align:left}
 .smsmsg{margin-top:6px}.smsmsg summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;list-style:none;padding:4px 0}.smsmsg summary::-webkit-details-marker{display:none}
 .smsmsg[open] summary{color:var(--muted)}.smsbody{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:4px}.smsbody p{margin:4px 0 0;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -2456,17 +2458,18 @@ function gpRenderInner(){
     <div class="gp-bar"><i style="width:${prog/steps.length*100}%"></i></div>
     <div class="gp-name"><div class="tiny muted" style="font-weight:700;letter-spacing:.06em">${it.wu?'WARM-UP '+itemIdx+' OF '+x.items.filter(z=>z.wu).length:'EXERCISE '+(itemIdx-x.items.filter(z=>z.wu).length)+' OF '+x.items.filter(z=>!z.wu).length+(x.circuit&&it.sets?' · ROUND '+(st.s+1)+' OF '+x.circuit:'')}</div><h2>${esc(e.n)}</h2><div class="small muted">${esc(gymItemLine(it))}${lastSet&&t==='reps'&&lastSet.w?` · last time ${lastSet.w} kg × ${lastSet.r}`:''}</div></div>
     ${NATIVE&&vidList()[vidKey(it.ex)]?exVideoHTML(it.ex):''}
-    ${work}
+    <div class="${rest?'gp-locked':''}" ${rest?'inert aria-disabled="true"':''}>${work}</div>
+    ${rest?`<div class="gp-rest" id="gp-restcard" role="timer" aria-live="off"><div class="tiny" style="font-weight:700;letter-spacing:.1em">REST</div><div class="gp-rest-v num" id="gp-rv">${mmss((c.restEnd-Date.now())/1000)}</div><div class="gp-rest-bar"><i id="gp-rb" style="width:${Math.max(0,Math.min(100,(c.restEnd-Date.now())/(c.restLen||1)/10))}%"></i></div><div class="small muted">Up next: ${esc(e.n)}${(it.sets||1)>1?' · '+(x.circuit?'round ':'set ')+(st.s+1)+' of '+it.sets:''}</div><div class="row" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn sm" data-act="gp-rest" data-v="-15">−15s</button><button class="btn sm" data-act="gp-rest" data-v="15">+15s</button><button class="btn sm primary" data-act="gp-rest" data-v="0">Skip rest</button></div><div class="tiny muted" style="margin-top:8px">The exercise unlocks when the rest ends or you skip it.</div></div>`:''}
     <details class="gcue"><summary>How to do it${EXDEMO[it.ex]?' · pictures':''}${NATIVE&&!vidList()[vidKey(it.ex)]&&!['time','interval'].includes(t)?' · add your video':''}</summary>${['time','interval'].includes(t)?'':exDemoHTML(it.ex,!!(NATIVE&&vidList()[vidKey(it.ex)]))}${exHowHTML(it.ex)}</details>
-    <div class="gp-nav"><button class="btn" data-act="gp-move" data-v="-1" ${c.at===0?'disabled':''}>${I.left} Back</button><div class="grow tiny muted" style="text-align:center">${nextIt?'Next: '+esc(EX[nextIt.ex].n):c.at+1>=steps.length?'Last one!':'Everything else is done'}</div><button class="btn${nextIt?'':' primary'}" data-act="gp-move" data-v="1">${!nextIt&&c.at+1>=steps.length?'Finish':c.items[st.i].sets[st.s].done?'Next':'Skip'} ${I.right}</button></div>
-    ${rest?`<div class="gp-rest"><div class="tiny" style="font-weight:700;letter-spacing:.1em">REST</div><div class="gp-rest-v num" id="gp-rv">${mmss((c.restEnd-Date.now())/1000)}</div><div class="small">Up next: ${esc(e.n)}${(it.sets||1)>1?' · '+(x.circuit?'round ':'set ')+(st.s+1)+' of '+it.sets:''}</div><div class="row" style="justify-content:center;gap:8px;margin-top:16px"><button class="btn" data-act="gp-rest" data-v="-15">−15s</button><button class="btn" data-act="gp-rest" data-v="15">+15s</button><button class="btn primary" data-act="gp-rest" data-v="0">Skip rest</button></div></div>`:''}
+    <div class="gp-nav${rest?' gp-locked':''}" ${rest?'inert':''}><button class="btn" data-act="gp-move" data-v="-1" ${c.at===0?'disabled':''}>${I.left} Back</button><div class="grow tiny muted" style="text-align:center">${nextIt?'Next: '+esc(EX[nextIt.ex].n):c.at+1>=steps.length?'Last one!':'Everything else is done'}</div><button class="btn${nextIt?'':' primary'}" data-act="gp-move" data-v="1">${!nextIt&&c.at+1>=steps.length?'Finish':c.items[st.i].sets[st.s].done?'Next':'Skip'} ${I.right}</button></div>
   </div>`;
 }
+const gpResting=()=>!!(S.gym.cur&&!S.gym.cur.finished&&S.gym.cur.restEnd>Date.now());
 // Timers update in place so typing isn't interrupted
 function gpTick(){
   const c=S.gym.cur; if(!c||c.finished) return;
   const ck=$('#gp-clock'); if(ck) ck.textContent=mmss((Date.now()-c.started)/1000);
-  if(c.restEnd){const left=(c.restEnd-Date.now())/1000,rv=$('#gp-rv');if(left<=0){c.restEnd=0;gpBeep(3);gpRender();return}if(rv)rv.textContent=mmss(left);if(left<=3.2&&left>2.9)gpBeep(1)}
+  if(c.restEnd){const left=(c.restEnd-Date.now())/1000,rv=$('#gp-rv');if(left<=0){c.restEnd=0;gpBeep(3);gpRender();return}if(rv)rv.textContent=mmss(left);const rb=$('#gp-rb');if(rb)rb.style.width=Math.max(0,Math.min(100,left/(c.restLen||1)*100))+'%';if(left<=3.2&&left>2.9)gpBeep(1)}
   if(c.hold){const left=(c.hold.end-Date.now())/1000,hv=$('#gp-hv');if(left<=0){c.hold=null;gpBeep(3);if(hv)hv.textContent='Done!';gpNotify()}else if(hv)hv.textContent=mmss(left)}
   const tm=c.tm; if(tm){
     const x=gpSess(),it=x.items[tm.i],el=tm.acc+(tm.run?(Date.now()-tm.from)/1000:0),tv=$('#gp-tv'),tl=$('#gp-tl');
@@ -2509,9 +2512,10 @@ function gpSetDone(i,s){
     let rest=it.rest||0;
     if(x.circuit&&it.sets&&!it.wu){const cur=steps.findIndex(z=>z.i===i&&z.s===s),nz=steps[cur+1];rest=it.rest||(nz&&nz.s!==s?60:0)}
     if(t==='time'||t==='interval') rest=0;
-    c.at=nx; if(rest) c.restEnd=Date.now()+rest*1000;
+    c.at=nx; if(rest){c.restEnd=Date.now()+rest*1000;c.restLen=rest}
   }
   Store.mark('gym'); gpRender();
+  if(c.restEnd>Date.now()){const rc=$('#gp-restcard');if(rc)rc.scrollIntoView({block:'nearest',behavior:'smooth'})}
 }
 // One question when you finish early: the usual answer is that you did it all and just didn't tick every set
 function gpFinishAsk(){
@@ -2802,8 +2806,8 @@ ui(async e=>{
     case 'gym-weigh': gymWeighSheet(v); break;
     case 'gym-weigh-save': {const d=$('#gw-date').value||todayS(),w=r2($('#gw-w').value),wa=r2($('#gw-waist').value);if(!(w>0)&&!(wa>0))return toast('Enter your weight or waist');
       let b=S.gym.body.find(x=>x.date===d);if(!b){b={date:d};S.gym.body.push(b)}if(w>0)b.w=w;if(wa>0)b.waist=wa;Store.mark('gym');closeModal();render();toast('Saved');break}
-    case 'gp-all': gpAllDone(+el.dataset.i); break;
-    case 'gp-reset-ex': {const c=S.gym.cur,i=+el.dataset.i;c.items[i].sets.forEach(z=>{z.done=false;z.w='';z.r=''});c.restEnd=0;c.at=gymSteps(gpSess()).findIndex(z=>z.i===i);Store.mark('gym');gpRender();toast('Exercise reset');break}
+    case 'gp-all': if(gpResting())break; gpAllDone(+el.dataset.i); break;
+    case 'gp-reset-ex': if(gpResting())break; {const c=S.gym.cur,i=+el.dataset.i;c.items[i].sets.forEach(z=>{z.done=false;z.w='';z.r=''});c.restEnd=0;c.at=gymSteps(gpSess()).findIndex(z=>z.i===i);Store.mark('gym');gpRender();toast('Exercise reset');break}
     case 'gp-discard': confirmBox('Discard this workout? Nothing from it will be saved.','Discard',()=>{S.gym.cur=null;Store.mark('gym');gpClose();toast('Workout discarded')}); break;
     case 'gym-log-del': {const l=S.gym.logs.find(x=>x.id===id);if(!l)break;confirmBox('Delete “'+l.title+'” from '+fmtDay(l.date)+'? Its sets are removed from your history.','Delete',()=>{
       S.gym.logs=S.gym.logs.filter(x=>x.id!==id);
@@ -2819,14 +2823,14 @@ ui(async e=>{
     case 'gp-finish': gpFinishAsk(); break;
     case 'gp-fin': {const c=S.gym.cur;if(v==='all')gymSteps(gpSess()).forEach(z=>{const set=c.items[z.i].sets[z.s];if(!set.done){gpFill(z.i,z.s);set.done=true}});closeModal();gpFinish();break}
     case 'gp-done': S.gym.cur=null; Store.mark('gym'); gpClose(); break;
-    case 'gp-set': gpSetDone(+el.dataset.i,+el.dataset.s); break;
-    case 'gp-move': {const c=S.gym.cur,st=gymSteps(gpSess());c.restEnd=0;if(+v>0){if(c.at+1>=st.length){gpFinishAsk();break}c.at++}else c.at=Math.max(0,c.at-1);Store.mark('gym');gpRender();break}
-    case 'gp-rest': {const c=S.gym.cur;if(+v===0)c.restEnd=0;else c.restEnd=Math.max(Date.now(),c.restEnd+ +v*1000);if(c.restEnd<=Date.now())c.restEnd=0;gpRender();break}
+    case 'gp-set': if(gpResting())break; gpSetDone(+el.dataset.i,+el.dataset.s); break;
+    case 'gp-move': if(gpResting())break; {const c=S.gym.cur,st=gymSteps(gpSess());c.restEnd=0;if(+v>0){if(c.at+1>=st.length){gpFinishAsk();break}c.at++}else c.at=Math.max(0,c.at-1);Store.mark('gym');gpRender();break}
+    case 'gp-rest': {const c=S.gym.cur;if(+v===0)c.restEnd=0;else{c.restEnd=Math.max(Date.now(),c.restEnd+ +v*1000);if(+v>0)c.restLen=(c.restLen||0)+ +v}if(c.restEnd<=Date.now())c.restEnd=0;gpRender();break}
     case 'gp-timer': {const c=S.gym.cur,st=gymSteps(gpSess())[c.at],now=Date.now();GP.lastPhase=null;
       if(!c.tm||c.tm.i!==st.i)c.tm={i:st.i,acc:0,run:true,from:now};else if(c.tm.run){c.tm.acc+=(now-c.tm.from)/1000;c.tm.run=false}else{c.tm.run=true;c.tm.from=now}
       Snd.unlock();Store.mark('gym');gpRender();break}
     case 'gp-timer-reset': S.gym.cur.tm=null; gpRender(); break;
-    case 'gp-hold': {const c=S.gym.cur,it=gpSess().items[gymSteps(gpSess())[c.at].i];Snd.unlock();c.hold={end:Date.now()+(+(String(it.reps).match(/\d+/)||[30])[0])*1000};gpNotify();break}
+    case 'gp-hold': if(gpResting())break; {const c=S.gym.cur,it=gpSess().items[gymSteps(gpSess())[c.at].i];Snd.unlock();c.hold={end:Date.now()+(+(String(it.reps).match(/\d+/)||[30])[0])*1000};gpNotify();break}
     case 'al-gym': alarmNext(); location.hash='gym'; break;
     case 'review-kind': RV.kind=v; RV.start=new Date(); renderReview(); break;
     case 'review-nav': {const b=RV.start||new Date();RV.start=RV.kind==='week'?addDays(b,7*v):new Date(b.getFullYear(),b.getMonth()+ +v,1);renderReview();$('#review').scrollTop=0;break}
@@ -2893,7 +2897,7 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='accent-custom'){S.settings.accent=t.value.toUpperCase();applyTheme()}
   else if(t.id==='quick'){const h=$('#quick-hint');if(h)h.innerHTML=quickHint(t.value)}
-  else if(t.classList&&t.classList.contains('gp-in')&&S.gym.cur){S.gym.cur.items[+t.dataset.i].sets[+t.dataset.s][t.dataset.f]=t.value;Store.saveLocal()}
+  else if(t.classList&&t.classList.contains('gp-in')&&S.gym.cur&&!gpResting()){S.gym.cur.items[+t.dataset.i].sets[+t.dataset.s][t.dataset.f]=t.value;Store.saveLocal()}
   else if(t.id==='tx-search'){UI.txSearch=t.value;const pos=t.selectionStart;render();const n=$('#tx-search');if(n){n.focus();n.setSelectionRange(pos,pos)}}
   else if(t.closest&&t.closest('#tr-fixed,#tr-split')) updateTripPreview();
   else if(t.classList.contains('x-share')){const x=modalCtx.split.ppl.find(x=>x.p===t.dataset.p);if(x){x.amt=+t.value||0;modalCtx.split.manual=true;splitSum()}}
