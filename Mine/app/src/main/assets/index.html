@@ -1657,7 +1657,8 @@ function upcomingAlarms(fromMs,toMs){
   if(modOn('gym')&&S.gym){const r=S.gym.rem,at=(d,t,plus)=>{const [hh,mm]=(t||'07:00').split(':').map(Number);const x=new Date(d);x.setHours(hh,mm+(plus||0),0,0);return x};
     const nx=gymNext();
     days.forEach(d=>{const s=ymd(d),w=gymWeek(s);
-      if(r.workout&&nx&&!(gymProg()==='inbody'&&d.getDay()===1)&&!S.gym.logs.some(l=>l.date===s))push('g:w@'+s,'gym','',nx.emoji+' '+nx.title,'Next workout · '+nx.label+'. Away from the gym? Do a home workout.',at(d,r.workoutTime));
+      const nd=nx&&gymProg()==='inbody'&&nx.seq%7===6&&!gymSeqDone(nx.seq)?gymSeq(nx.seq+1):nx; // the optional Monday never gets a reminder
+      if(r.workout&&nd&&!(gymProg()==='inbody'&&d.getDay()===1)&&!S.gym.logs.some(l=>l.date===s))push('g:w@'+s,'gym','',nd.emoji+' '+nd.title,'Next workout · '+nd.label+'. Away from the gym? Do a home workout.',at(d,r.workoutTime));
       if(w<1||w>24)return;
       if(r.weigh&&[1,3,5].includes(d.getDay()))push('g:kg@'+s,'gym','','⚖️ Weigh-in','After the toilet, before food. Log it in Gym.',at(d,r.weighTime));
       if(r.waist&&d.getDate()===1)push('g:waist@'+s,'gym','','📏 Measure your waist','At the navel, then log it in Gym',at(d,r.weighTime,2));
@@ -1910,6 +1911,15 @@ const GSESS={
 const GPHASE=w=>w<=6?1:w<=12?2:3;
 const GPHASE_N=['','Full body foundation','Upper/lower split','Stronger + running'];
 function gymWeekTip(w){
+  if(gymProg()==='inbody'){const lv=ibLevel(w),steps=w<=2?7000:w<=4?8000:10000;
+    const t={1:'Weeks 1–2: 3 × 15 with light weights. Learn each movement; ask a trainer to check your goblet squat, Romanian deadlift and presses.',
+      3:'Weeks 3–4: when you get all 3 sets of 15 with clean form, go one step heavier next time (about 2.5 kg on machines, 1–2 kg per dumbbell). The finisher goes to 20 minutes.',
+      5:'Weeks 5–6: rest drops to 45 seconds. Keeping your heart rate up between sets burns more fat.',
+      7:'Weeks 7–11: keep adding weight whenever 3 × 15 feels clean. 25-minute finisher. A smaller waist matters more than the scale.',
+      12:'Deload week: the same 3 × 15 at about 80% of your weights, so your body can recover.',
+      13:'From week 13: the same 3 × 15 with heavier weights and a 30-minute finisher; the weekend runs are at their hardest.'};
+    const k=lv.deload?12:w<=2?1:w<=4?3:w<=6?5:w<=11?7:13;
+    return 'Week '+w+' · '+lv.name+'. '+t[k]+' High reps, short rests and eating a little less than you burn make you lean and athletic, not bulky. Aim for '+steps.toLocaleString('en-IN')+' steps a day.';}
   if(gymWeekly()){const lv=fiveLevel(w),steps=w<=2?7000:w<=4?8000:10000;
     const t={1:'Weeks 1–2: 2 rounds with light weights. Learn each movement and ask a trainer to check your squat, Romanian deadlift and presses.',3:'Weeks 3–4: 3 rounds now. When you hit the top of the rep range with good form, add a little weight next time.',5:'Weeks 5–6: 3 rounds, stopping 1–2 reps short of failure. Longer cardio finishers.',7:'Weeks 7–11: add weight whenever you hit all reps with good form. Cardio day and intervals get longer.',12:'Deload week: 2 rounds at about 80% of your usual weights so your body can recover.',13:'From week 13: heavier weights for 10–12 reps, 20-minute finishers and longer runs.'};
     const k=lv.deload?12:w<=2?1:w<=4?3:w<=6?5:w<=11?7:13;
@@ -2013,43 +2023,63 @@ function fiveLevel(w){
 }
 // Week of the repeating plan you're on (home workouts build up with it too)
 const fiveWeek=()=>Math.floor(gymPos()/(gymRot()?gymRotLen():7))+1;
-// Plan from the InBody scan (15 Nov 2026): fat loss first while keeping muscle, for a lean athletic look.
-// 4 gym days (Tue–Fri), 2 school-ground days (Sat–Sun, no equipment), Monday rest; a 15-minute slow jog on 5 of them.
+// Plan from the InBody scan (15 Nov 2026): lose fat and keep the muscle for a lean, athletic look rather than a bulky one.
+// 7 days, Tue first: 4 gym days (Tue–Fri) of 3 × 15 with weights and short rests, then an incline-walk finisher;
+// Sat and Sun at the school ground (no equipment); Mon is rest or an easy recovery walk + stretching.
 const INBODY={date:'2026-11-15',w:96.9,bf:33.6,fat:32.5,smm:36.8,vf:13,bmr:1760,score:67};
 const INB=[
-  {n:'Upper push',e:'💪',day:'Tue',x:[['db-bench','10–12',90],['incline-db-press','10–12',90],['db-shoulder-press','10–12',90],['lateral-raise','15',60],['triceps-pushdown','12',60],['cable-crunch','15',45]]},
-  {n:'Legs & core',e:'🦵',day:'Wed',x:[['goblet-squat','12',90],['db-rdl','10–12',90],['walking-lunge','10 per leg',90],['leg-curl','12',60],['calf-raise','15',60],['hanging-knee-raise','10–12',45]]},
-  {n:'Upper pull',e:'🎯',day:'Thu',x:[['lat-pulldown','10–12',90],['seated-row','12',90],['assisted-pullup','6–8',90],['face-pull','15',60],['db-curl','12',60],['hammer-curl','12',60]]},
-  {n:'Athletic full body',e:'⚡',day:'Fri',x:[['leg-press','12',90],['machine-chest-press','12',90],['chest-row','12',90],['hip-thrust','12',90],['farmers-carry','30 m',90],['plank','45 sec',45],['woodchop','12 per side',45]]},
+  {n:'Chest, shoulders & arms',e:'💪',day:'Tue',x:[['incline-db-press'],['db-bench'],['db-shoulder-press'],['lateral-raise'],['triceps-pushdown'],['oh-triceps'],['cable-crunch']]},
+  {n:'Legs & core',e:'🦵',day:'Wed',x:[['goblet-squat'],['db-rdl'],['walking-lunge','15 per leg'],['leg-curl'],['leg-extension'],['calf-raise'],['woodchop','15 per side']]},
+  {n:'Back & biceps',e:'🎯',day:'Thu',x:[['lat-pulldown'],['seated-row'],['chest-row'],['face-pull'],['db-curl'],['hammer-curl'],['russian-twist','15 per side']]},
+  {n:'Athletic full body',e:'⚡',day:'Fri',x:[['leg-press'],['machine-chest-press'],['close-pulldown'],['hip-thrust'],['machine-shoulder-press'],['cable-crunch'],['farmers-carry','30 m']]},
   {n:'Ground: runs + circuit',e:'🏃',day:'Sat',cardio:1,x:[]},
-  {n:'Ground: sprints + core',e:'⚡',day:'Sun',cardio:1,x:[]}
+  {n:'Ground: steady run + core',e:'🌳',day:'Sun',cardio:1,x:[]},
+  {n:'Rest or recovery walk',e:'😴',day:'Mon',rest:1,x:[]}
 ];
-const JOG15={ex:'jog',mins:15,note:'15 min slow jog: easy pace, you can still talk'};
+// How the 7-day plan builds up: always 3 × 15; the weight goes up, the rest gets shorter, the finisher gets longer
+function ibLevel(w){
+  const L=(n,o)=>Object.assign({w,name:n,sets:3,reps:'15',rest:60,fin:15,deload:false,heavy:false},o);
+  if(w<=2) return L('Learn the moves',{});
+  if(w===12||w===18) return L('Deload week',{deload:true});
+  if(w<=4) return L('Build the habit',{fin:20});
+  if(w<=6) return L('Push a little harder',{rest:45,fin:20});
+  if(w<=11) return L('Getting leaner',{rest:45,fin:25});
+  return L('Lean and athletic',{rest:45,fin:30,heavy:true});
+}
+const gymLevel=w=>gymProg()==='inbody'?ibLevel(w):fiveLevel(w);
 function inbodyDay(d,w){
-  const f=INB[d],lv=fiveLevel(w);
-  // weekends at the school ground: no equipment, harder cardio, building week by week
+  const f=INB[d],lv=ibLevel(w),R=3;
   const iv=(r,a,b,what,rec)=>({ex:'run-int',type:'interval',rounds:r,work:a,rest:b,note:`${r} × ${a%60?a+' s':a/60+' min'} ${what} / ${b%60?b+' s':b/60+' min'} ${rec}`});
   const cool={ex:'walk',mins:5,note:'5 min easy walk around the ground to cool down'};
-  const st=lv.deload?1:w<=2?0:w<=6?1:w<=11?2:3,R=lv.rounds; // 0 learn, 1 build, 2 stronger, 3 hardest
+  const st=lv.deload?1:w<=2?0:w<=6?1:w<=11?2:3; // 0 learn, 1 build, 2 stronger, 3 hardest
+  // Saturday at the ground: the hard cardio day
   if(d===4){
     const runs=[[6,60,120],[8,60,90],[10,60,60],[8,90,60]][st];
-    const circ=[[st>=2?'jump-squat':'bw-squat',['12','15','12','15'][st]],['push-up',['8 (knees if needed)','10','12','15'][st]],[st>=3?'jump-lunge':'reverse-lunge',['8 per leg','10 per leg','12 per leg','8 per leg'][st]],
-      ['mountain-climber',['16','20','30','40'][st]]].concat(st?[['burpee',['','6','8','10'][st]]]:[],[['plank',['20 sec','30 sec','45 sec','60 sec'][st]]]);
-    return {kind:'cardio',title:f.n,emoji:f.e,circuit:R,items:[Object.assign({},JOG15,{note:'15 min slow jog around the ground: easy pace, you can still talk'}),iv(...runs,'fast run','walk'),
+    const circ=[[st>=2?'jump-squat':'bw-squat',st>=2?'12':'15'],['push-up',st?'15':'15 (knees if needed)'],['reverse-lunge','15 per leg'],['glute-bridge','15'],['mountain-climber','15 per side']]
+      .concat(st?[['burpee',['','8','10','12'][st]]]:[],[['plank',['30 sec','40 sec','50 sec','60 sec'][st]]]);
+    return {kind:'cardio',title:f.n,emoji:f.e,circuit:R,items:[{ex:'jog',mins:10,note:'10 min slow jog around the ground: easy pace, you can still talk'},iv(...runs,'fast run','walk'),
       ...circ.map(([ex,reps])=>({ex,sets:R,reps,rest:0})),cool],
-      note:`At the school ground, no equipment. Slow jog laps, then fast runs with walking breaks (about 8 out of 10 effort), then ${R} rounds of the circuit on the grass: no rest between moves, 1 minute between rounds.`+(lv.deload?' Lighter week.':'')};
+      note:`At the school ground, no equipment. Slow jog laps, then fast runs with walking breaks (about 8 out of 10 effort), then ${R} rounds of the circuit on the grass: no rest between moves, 1 minute between rounds.`+(lv.deload?' Lighter week: go a bit easier on the runs.':'')};
   }
+  // Sunday at the ground: long and easy (fat-burning pace), then core
   if(d===5){
-    const spr=[[6,20,60],[8,20,60],[10,30,60],[10,30,45]][st];
-    const core=[['dead-bug','10 per side'],['side-plank',['20 sec each side','30 sec each side','40 sec each side','45 sec each side'][st]],['glute-bridge',st>=2?'Single-leg, 12 each leg':'15'],['leg-raise',['10','12','15','15'][st]]];
-    return {kind:'cardio',title:f.n,emoji:f.e,circuit:0,items:[{ex:'jog',mins:10,note:'10 min easy jog around the ground to warm up'},iv(...spr,'sprint','walk back'),
-      ...core.map(([ex,reps])=>({ex,sets:lv.sets,reps,rest:45})),cool],
-      note:'At the school ground, no equipment. An easy jog, then short sprints across the ground (fast, about 9 out of 10, but stay in control), walking back between them. Then core work on the grass. Monday is your rest day.'};
+    const m=lv.deload?25:[25,30,35,40][st];
+    const core=[['dead-bug','15 per side'],['leg-raise','15'],['glute-bridge',st>=2?'15 single-leg, each leg':'15'],['side-plank',['20 sec each side','30 sec each side','40 sec each side','45 sec each side'][st]]];
+    return {kind:'cardio',title:f.n,emoji:f.e,circuit:0,items:[{ex:'jog',mins:m,note:`${m} min steady jog around the ground at an easy pace. Walk for a minute whenever you need to; just keep moving.`},
+      ...core.map(([ex,reps])=>({ex,sets:R,reps,rest:30})),cool],
+      note:'At the school ground, no equipment. A long, easy run at a pace where you can still talk (this is where fat burns best), then 3 sets of core work on the grass. Very sore or tired from Saturday? Swap the run for a brisk walk.'};
   }
-  const reps=r=>lv.heavy&&r==='10–12'?'8–10':r;
-  const items=f.x.map(([ex,r,rest])=>({ex,sets:lv.sets,reps:reps(r),rest})).concat([Object.assign({},JOG15)]);
+  // Monday: rest, or an easy walk and stretching if you feel like moving
+  if(d===6){
+    const st2=[['worlds-greatest','5 per side'],['leg-swings','10 per leg'],['hip-circles','8 each direction'],['torso-twist','10 per side'],['arm-circles','10 forward, 10 backward'],['ankle-rocks','10 per side']];
+    return {kind:'walk',title:f.n,emoji:f.e,circuit:0,optional:1,items:[{ex:'walk',mins:30,note:'30 min easy walk, at the ground or anywhere'},...st2.map(([ex,reps])=>({ex,sets:1,reps,rest:0}))],
+      note:'Optional. Full rest is fine: recovery is when your body adjusts. If you feel like moving, do an easy walk and loosen up. Sleep 7–8 hours and keep your protein up. Tuesday you’re back at the gym.'};
+  }
+  // Tue–Fri at the gym: 3 × 15 with weights, short rests, then an incline walk to burn fat
+  const items=f.x.map(([ex,reps])=>({ex,sets:lv.sets,reps:reps||lv.reps,rest:lv.rest}))
+    .concat([{ex:'incline-walk',mins:lv.fin,note:`${lv.fin} min incline walk (incline 8–12, 4.5–5.5 km/h), or a slow jog`}]);
   return {kind:'gym',title:f.n,emoji:f.e,circuit:0,items,
-    note:`${lv.sets} sets of each exercise, then the 15-minute slow jog. `+(w<=2?'Light weights; learn each movement.':lv.deload?'Lighter week: about 80% of your usual weights.':lv.heavy?'Heavier now: the last 2 reps should be hard.':'Pick a weight where the last 2–3 reps are hard.')};
+    note:`3 sets of 15 with weights on every exercise, ${lv.rest} s rest, then ${lv.fin} minutes of incline walking. `+(w<=2?'Light weights: learn each movement.':lv.deload?'Lighter week: about 80% of your usual weights.':'Pick a weight where reps 12–15 are hard but clean. Got all 3 × 15? Go one step heavier next time.')};
 }
 function fiveDay(d,w){
   const f=FIVE[d],lv=fiveLevel(w),R=lv.rounds,warm={ex:'warmup-bike',mins:5,note:'5 min easy on the bike'};
@@ -2067,8 +2097,8 @@ function fiveDay(d,w){
 const gymProg=()=>['inbody','five','trainer','plan'].includes(S.gym.program)?S.gym.program:'inbody';
 const gymTrainer=()=>gymProg()==='trainer';
 const gymRot=()=>gymProg()!=='plan'; // programs that repeat Day 1…N
-const gymRotLen=()=>gymProg()==='five'?5:6; // the 4 + 2 plan and the gym's circuit both repeat 6 days
-const GPROG_N={inbody:'4 + 2 plan',five:'5-day plan',trainer:'Gym’s circuit',plan:'6-month guide'};
+const gymRotLen=()=>gymProg()==='five'?5:gymProg()==='inbody'?7:6; // the lean plan is a full week; the gym's circuit repeats 6 days
+const GPROG_N={inbody:'Lean 7-day plan',five:'5-day plan',trainer:'Gym’s circuit',plan:'6-month guide'};
 const gymWeekly=()=>['five','inbody'].includes(gymProg()); // plans that build up week by week
 const gymProgDay=(w,dow)=>gymTrainer()?trainerDay(w,dow):gymDay(w,dow);
 const GNUTR=w=>w===12?{k:2500,p:150,f:70,c:290}:w<=8?{k:2100,p:150,f:60,c:240}:w<=16?{k:2000,p:150,f:55,c:225}:{k:1900,p:145,f:55,c:205};
@@ -2090,13 +2120,16 @@ const GMOTIV=['Day one. You don’t need to be great to start, but you need to s
 /* ================= gym: data helpers ================= */
 function gymDefaults(){
   const d=new Date(),m=addDays(d,(8-d.getDay())%7); // next Monday, or today if it is Monday
-  return {start:ymd(m),program:'inbody',v2:1,v3:1,rounds:3,pos:{inbody:0,five:0,trainer:0,plan:0},startW:96,goalW:81,logs:[],body:[],cur:null,
+  return {start:ymd(m),program:'inbody',v2:1,v3:1,v4:1,rounds:3,pos:{inbody:0,five:0,trainer:0,plan:0},startW:96,goalW:81,logs:[],body:[],cur:null,
     rem:{workout:true,workoutTime:'08:30',weigh:true,weighTime:'07:00',waist:true,photo:true,weekly:true}};
 }
 function gymInit(){
-  const d=gymDefaults(),old=S.gym&&!S.gym.v2,old3=S.gym&&!S.gym.v3;S.gym=Object.assign(d,S.gym||{});S.gym.rem=Object.assign(d.rem,S.gym.rem||{});S.gym.pos=Object.assign({inbody:0,five:0,trainer:0,plan:0},S.gym.pos||{});
+  const d=gymDefaults(),old=S.gym&&!S.gym.v2,old3=S.gym&&!S.gym.v3,old4=S.gym&&!S.gym.v4;S.gym=Object.assign(d,S.gym||{});S.gym.rem=Object.assign(d.rem,S.gym.rem||{});S.gym.pos=Object.assign({inbody:0,five:0,trainer:0,plan:0},S.gym.pos||{});
   if(old){S.gym.v2=1;S.gym.program='five'} // move existing data onto the 5-day plan once
   if(old3){S.gym.v3=1;S.gym.program='inbody'} // then onto the 4 + 2 plan from the InBody scan
+  if(old4){S.gym.v4=1;const m=x=>Math.floor(x/6)*7+x%6; // the 4 + 2 plan (6 days) became the 7-day plan: renumber its workouts
+    S.gym.pos.inbody=m(S.gym.pos.inbody||0);S.gym.logs.forEach(l=>{if(l.prog==='inbody'&&l.seq!=null)l.seq=m(l.seq)});
+    const c=S.gym.cur;if(c&&!c.home&&c.seq!=null&&gymProg()==='inbody'){c.seq=m(c.seq);c.key=String(c.seq)}}
   if(S.gym.cur&&S.gym.cur.key==null) S.gym.cur=null; // workouts started before they were ordered by number
 }
 // Calendar weeks since the start date; only weight targets and weigh-ins use dates
@@ -2119,7 +2152,8 @@ function withWarmup(x){
   if(x.kind==='gym') wu.push({ex:'warmup-bike',mins:3,note:'3 min easy bike to finish the warm-up',wu:true});
   return Object.assign({},x,{items:wu.concat(items)});
 }
-const gymNext=()=>gymSeq(gymPos());
+// The Monday rest/recovery day is optional: on any other day it doesn't hold up Tuesday's gym workout
+const gymNext=()=>{const p=gymPos();if(gymProg()==='inbody'&&p%7===6&&new Date().getDay()!==1&&!gymSeqDone(p))return gymSeq(p+1);return gymSeq(p)};
 const gymSeqDone=i=>S.gym.logs.some(l=>l.seq===i&&l.prog===gymProg());
 const gymKey=x=>x.home?'h:'+x.home:String(x.seq);
 // For days at home or travelling: mostly running and cardio, a little bodyweight work. The gym workout stays next in line.
@@ -2178,8 +2212,8 @@ function gymHomePanel(){
 function gymWeekHero(nx){
   if(!nx) return '';
   const w=nx.week,prog=gymProg(),L=prog==='plan'?7:gymRotLen(),d=nx.seq%L+1;
-  const wk=gymWeekly(),stage=wk?fiveLevel(w):null,name=wk?stage.name:prog==='plan'?GPHASE_N[GPHASE(w)]:'Gym’s circuit';
-  const detail=prog==='inbody'?`${stage.sets} sets · 15 min slow jog${stage.deload?' · lighter week':''}`:prog==='five'?`${stage.rounds} rounds · ${stage.fin} min finisher${stage.deload?' · lighter week':''}`:prog==='plan'&&gymDeload(w)?'Deload week':'';
+  const wk=gymWeekly(),stage=wk?gymLevel(w):null,name=wk?stage.name:prog==='plan'?GPHASE_N[GPHASE(w)]:'Gym’s circuit';
+  const detail=prog==='inbody'?`3 × 15 · ${stage.rest} s rest · ${stage.fin} min walk${stage.deload?' · lighter week':''}`:prog==='five'?`${stage.rounds} rounds · ${stage.fin} min finisher${stage.deload?' · lighter week':''}`:prog==='plan'&&gymDeload(w)?'Deload week':'';
   const doneThisWeek=[...Array(L)].filter((_,i)=>gymSeqDone(nx.seq-nx.seq%L+i)).length;
   return `<div class="gweekhero"><div class="gwh-num"><span>WEEK</span><b class="num">${w}</b>${prog==='trainer'?'':'<i>of 24</i>'}</div>
     <div class="grow" style="min-width:0"><div class="gwh-stage">${esc(name)}</div><div class="gwh-day">Next up: <b>Day ${d} of ${L}</b></div>${detail?`<div class="tiny muted">${esc(detail)}</div>`:''}
@@ -2188,10 +2222,10 @@ function gymWeekHero(nx){
 function gymTodayTab(){
   const n=todayS(),nx=gymNext(),nu=GNUTR(Math.max(1,Math.min(24,gymWeek(n)))),today=S.gym.logs.filter(l=>l.date===n);
   let main=today.length?`<div class="gdone">${I.check}<div class="grow"><b>Done today</b>${today.map(l=>`<div class="row small" style="gap:6px"><span class="grow">${l.home?'🏠 ':''}${esc(l.title)}</span><button class="btn sm ghost" data-act="gym-log-del" data-id="${l.id}">Undo</button></div>`).join('')}</div></div>`:'';
-  const ib=gymProg()==='inbody',rest=ib&&new Date().getDay()===1,wkend=!ib&&[0,6].includes(new Date().getDay());
-  if(rest&&!today.length) main+=`<div class="panel"><h3>😴 Monday: rest day</h3><p class="small muted" style="margin:6px 0 0">No workout today. Rest helps your muscles recover and grow. A short easy walk and some stretching are fine; sleep 7–8 hours and keep your protein up. Tuesday you’re back at the gym.</p></div>`;
+  const ib=gymProg()==='inbody',rest=ib&&new Date().getDay()===1,monSess=rest&&nx&&nx.seq%7===6,wkend=!ib&&[0,6].includes(new Date().getDay());
+  if(rest&&!monSess&&!today.length) main+=`<div class="panel"><h3>😴 Monday: rest day</h3><p class="small muted" style="margin:6px 0 0">No workout today. Rest helps your muscles recover and grow. A short easy walk and some stretching are fine; sleep 7–8 hours and keep your protein up. Tuesday you’re back at the gym.</p></div>`;
   if(wkend) main+=gymHomePanel().replace('🏠 At home or travelling?','🏠 Weekend at hometown?');
-  main+=nx?gymSessCard(nx,{label:(wkend?'Back at the gym · ':rest?'Tomorrow · ':'Next workout · ')+nx.label,extra:`<button class="btn" data-act="gym-skip">Skip</button>`})
+  main+=nx?gymSessCard(nx,{label:(wkend?'Back at the gym · ':monSess?'Today · optional · ':rest?'Tomorrow · ':'Next workout · ')+nx.label,extra:`<button class="btn" data-act="gym-skip">Skip</button>`})
     :`<div class="panel"><div class="empty">You finished all 24 weeks. Keep going at about 1,900–2,000 calories until you reach 75–78 kg. Switch to your trainer’s circuit in settings, or start the guide again.</div><button class="btn" data-act="gym-setpos" data-v="0">Start the guide again</button></div>`;
   if(!wkend&&!rest) main+=gymHomePanel();
   // the round of workouts you're in: Day 1–6, or this week of the guide
@@ -2212,7 +2246,7 @@ function gymBodySummary(){
   const lost=r2(S.gym.startW-last.w),tg=gymTargetAt(Math.max(0,w));
   return `<div class="gnut"><div><b class="num">${last.w} kg</b><span>${fmtDay(last.date)}</span></div><div><b class="num ${lost>0?'pos':''}">${lost>0?'−':'+'}${Math.abs(lost)} kg</b><span>since start</span></div><div><b class="num">${tg} kg</b><span>target now</span></div></div>`;
 }
-const weekLine=lv=>gymProg()==='inbody'?`${lv.sets} sets · 15 min jog ×5${lv.heavy?' · heavier':''}`:`${lv.rounds} rounds · ${lv.fin} min finisher${lv.heavy?' · heavier':''}`;
+const weekLine=lv=>gymProg()==='inbody'?`3 × 15 · ${lv.rest} s rest · ${lv.fin} min walk${lv.deload?' · lighter':''}`:`${lv.rounds} rounds · ${lv.fin} min finisher${lv.heavy?' · heavier':''}`;
 // InBody baseline and what the lean, athletic goal means in numbers
 function inbodyPanel(){
   const b=INBODY,lean=r2(b.w-b.fat),goal=Math.round(lean/0.87),goalLo=Math.round(lean/0.88);
@@ -2224,7 +2258,7 @@ function inbodyPanel(){
 function fiveLadder(){
   const w=fiveWeek(),rows=[[1,2,'1–2'],[3,4,'3–4'],[5,6,'5–6'],[7,11,'7–11'],[12,12,'12'],[13,17,'13–17'],[18,18,'18'],[19,24,'19+']];
   return `<div class="panel"><h3>How it builds up</h3><p class="small muted" style="margin:6px 0 8px">Each pass through Day 1–${gymRotLen()} is one week. You’re in week ${w}.</p>
-    ${rows.map(([a,b,l])=>{const lv=fiveLevel(a),on=w>=a&&(w<=b||(b===24));return `<div class="row small" style="padding:6px 8px;border-radius:8px;${on?'background:var(--soft);':''}"><b style="min-width:62px">Wk ${l}</b><span class="grow">${esc(lv.name)}</span><span class="tiny muted" style="text-align:right">${weekLine(lv)}</span></div>`}).join('')}</div>`;
+    ${rows.map(([a,b,l])=>{const lv=gymLevel(a),on=w>=a&&(w<=b||(b===24));return `<div class="row small" style="padding:6px 8px;border-radius:8px;${on?'background:var(--soft);':''}"><b style="min-width:62px">Wk ${l}</b><span class="grow">${esc(lv.name)}</span><span class="tiny muted" style="text-align:right">${weekLine(lv)}</span></div>`}).join('')}</div>`;
 }
 function gymPlanTab(){
   const p=gymPos(),row=(s,i)=>`<button class="gitem" data-act="gym-day" data-v="${s.seq}"><span class="gnum">D${i+1}</span><span class="grow"><b>${s.emoji} ${esc(s.title)}</b><span class="tiny muted">${s.items.length} item${s.items.length>1?'s':''}${s.seq===p?' · next up':''}</span></span>${gymSeqDone(s.seq)?`<span class="pos">${I.check}</span>`:I.right}</button>`;
@@ -2234,10 +2268,10 @@ function gymPlanTab(){
     const drow=(x,i)=>`<button class="gitem" data-act="gym-day" data-v="${x.seq}"><span class="gnum">D${i+1}</span><span class="grow"><b>${x.emoji} ${esc(x.title)}</b><span class="tiny muted">${esc(sub(x))}${x.seq===p?' · next up':''}</span></span>${gymSeqDone(x.seq)?`<span class="pos">${I.check}</span>`:I.right}</button>`;
     let html=(gymProg()==='inbody'?inbodyPanel():'')+fiveLadder();let last='';
     for(let w=1;w<=24;w++){
-      const lv=fiveLevel(w); if(lv.name!==last){html+=`<h3 class="gphase">${esc(lv.name)}</h3>`;last=lv.name}
+      const lv=gymLevel(w); if(lv.name!==last){html+=`<h3 class="gphase">${esc(lv.name)}</h3>`;last=lv.name}
       const ss=[...Array(L)].map((_,i)=>gymSeq((w-1)*L+i)),done=ss.filter(x=>gymSeqDone(x.seq)).length,open=UI.gymWeekOpen===w||(UI.gymWeekOpen==null&&w===cw);
       html+=`<div class="panel gwk${w===cw?' cur':''}"><button class="gwk-h" data-act="gym-week" data-v="${w}"><b>Week ${w}${lv.deload?' · deload':''}</b><span class="tiny muted">${weekLine(lv)}</span><span class="grow"></span><span class="tiny ${done?'pos':'muted'}">${done}/${L}</span></button>
-        ${open?`<div style="margin-top:8px">${ss.map(drow).join('')}${gymProg()==='inbody'?`<div class="gitem" style="opacity:.7"><span class="gnum">😴</span><span class="grow"><b>Mon · Rest day</b><span class="tiny muted">No workout: recover, stretch, sleep</span></span></div>`:''}<p class="tiny muted" style="margin:8px 2px 0">${esc(gymWeekTip(w))}</p></div>`:''}</div>`;
+        ${open?`<div style="margin-top:8px">${ss.map(drow).join('')}<p class="tiny muted" style="margin:8px 2px 0">${esc(gymWeekTip(w))}</p></div>`:''}</div>`;
     }
     return html+`<p class="tiny muted" style="margin:4px 2px 14px">After week 24 it keeps going at the week 19+ level. Tap any day to see every exercise, start it, or make it your next workout.</p>`+gymHomePanel();
   }
@@ -2324,8 +2358,8 @@ function gymSettingsRead(){const g=S.gym,v=id=>{const e=$('#'+id);return e?e.val
 function gymSettingsSheet(){
   const g=S.gym,r=g.rem,tg=(k,l,d,time)=>`<div class="row" style="padding:8px 0;align-items:flex-start"><div class="grow"><div style="font-weight:600">${l}</div><div class="tiny muted">${d}</div>${time&&r[k]?`<input class="in" type="time" id="gs-${time}" value="${r[time]}" style="margin-top:6px;max-width:140px">`:''}</div><button class="btn sm ${r[k]?'primary':''}" data-act="gym-rem" data-v="${k}">${r[k]?'On':'Off'}</button></div>`;
   openModal(sheetHead('Gym settings')+`
-    <label class="f">Workout program</label><div class="seg" style="display:flex">${[['inbody','4 + 2'],['five','5-day'],['trainer','Gym’s'],['plan','6-month']].map(([k,l])=>`<button style="flex:1;padding:5px 4px" data-act="gym-prog" data-v="${k}" aria-pressed="${gymProg()===k}">${l}</button>`).join('')}</div>
-    <div class="tiny muted" style="margin-top:6px">${gymProg()==='inbody'?'From your InBody scan: 4 gym days (Tue–Fri), the school ground on Sat and Sun (no equipment), Monday rest. A 15-minute slow jog on 5 days.':gymProg()==='five'?'Five gym days built from your gym’s circuits plus legs, cardio and core. Weekends: use the home workouts.':gymTrainer()?'Day 1–6 exactly as on your gym’s sheet, in order, whenever you can train.':'The 24-week plan from the fat loss guide, in order: full body, then upper/lower, then running.'} Each program remembers where you are.</div>
+    <label class="f">Workout program</label><div class="seg" style="display:flex">${[['inbody','Lean 7'],['five','5-day'],['trainer','Gym’s'],['plan','6-month']].map(([k,l])=>`<button style="flex:1;padding:5px 4px" data-act="gym-prog" data-v="${k}" aria-pressed="${gymProg()===k}">${l}</button>`).join('')}</div>
+    <div class="tiny muted" style="margin-top:6px">${gymProg()==='inbody'?'For fat loss and a lean, athletic build: 4 gym days (Tue–Fri) of 3 × 15 with weights plus an incline walk, the school ground on Sat and Sun (runs, bodyweight circuit, core), and Monday rest or an easy recovery walk.':gymProg()==='five'?'Five gym days built from your gym’s circuits plus legs, cardio and core. Weekends: use the home workouts.':gymTrainer()?'Day 1–6 exactly as on your gym’s sheet, in order, whenever you can train.':'The 24-week plan from the fat loss guide, in order: full body, then upper/lower, then running.'} Each program remembers where you are.</div>
     ${gymTrainer()?`<label class="f" for="gs-rounds">Rounds per circuit</label><input class="in num" id="gs-rounds" type="number" min="1" max="6" value="${g.rounds||3}" style="max-width:120px">`:''}
     <label class="f" for="gs-start">Weight plan start date</label><input class="in" type="date" id="gs-start" value="${g.start}">
     <div class="tiny muted" style="margin-top:4px">Only used for your weight targets and weigh-in reminders, not for workouts.</div>
