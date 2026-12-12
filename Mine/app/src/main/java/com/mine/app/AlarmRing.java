@@ -38,6 +38,8 @@ import java.util.Set;
  *
  * The sound and vibration are played here on the alarm stream (not by the notification), so they come
  * through when the phone is on silent or vibrate. An alarm nobody answers within a minute snoozes for an hour.
+ * Leaving the alarm screen without answering (swiping home) silences it and leaves a quiet notification;
+ * if that isn't answered within 5 minutes, it snoozes for an hour too.
  */
 public class AlarmRing extends Service {
     private static final int[] STREAMS = {AudioManager.STREAM_ALARM, AudioManager.STREAM_RING,
@@ -46,6 +48,8 @@ public class AlarmRing extends Service {
     private static AlarmRing live;
     private static final long AUTO_SNOOZE_AFTER = 60 * 1000L;
     private static final int AUTO_SNOOZE_MIN = 60;
+    private static final long QUIET_FOR = 5 * 60 * 1000L;
+    private static final Set<Integer> loud = new LinkedHashSet<>(); // alarms making sound right now
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Map<Integer, Runnable> autos = new HashMap<>(); // ringing alarm → its auto-snooze
     private static MediaPlayer player;
@@ -89,6 +93,7 @@ public class AlarmRing extends Service {
             if (old != null) MAIN.removeCallbacks(old);
             Runnable auto = () -> autoSnooze(app, nid, json);
             autos.put(nid, auto);
+            loud.add(nid);
             MAIN.postDelayed(auto, AUTO_SNOOZE_AFTER);
         }
         MAIN.post(() -> {
@@ -107,6 +112,30 @@ public class AlarmRing extends Service {
                 } catch (Exception ignored) { }
             }
         });
+    }
+
+    /** The alarm screen was left without an answer: stop the sound and vibration, keep the notification
+     *  for 5 minutes, then snooze for an hour if it still hasn't been answered. */
+    static void leave(Context c, int nid, String json) {
+        Context app = c.getApplicationContext();
+        synchronized (autos) {
+            Runnable old = autos.remove(nid);
+            if (old == null || !loud.remove(nid)) {
+                if (old != null) autos.put(nid, old); // already quiet: keep its timer
+                return;
+            }
+            MAIN.removeCallbacks(old);
+            Runnable auto = () -> autoSnooze(app, nid, json);
+            autos.put(nid, auto);
+            MAIN.postDelayed(auto, QUIET_FOR);
+        }
+        silenceIfQuiet();
+    }
+
+    static boolean anyLoud() {
+        synchronized (autos) {
+            return !loud.isEmpty();
+        }
     }
 
     private static MediaPlayer play(Context c, android.net.Uri uri, AudioAttributes aa) {
@@ -131,15 +160,21 @@ public class AlarmRing extends Service {
             if (nid == 0) {
                 for (Runnable r : autos.values()) MAIN.removeCallbacks(r);
                 autos.clear();
+                loud.clear();
             } else {
                 Runnable r = autos.remove(nid);
                 if (r != null) MAIN.removeCallbacks(r);
+                loud.remove(nid);
             }
-            if (!autos.isEmpty()) return;
         }
+        silenceIfQuiet();
+    }
+
+    /** No alarm is making sound any more: stop the tone and the vibration. */
+    private static void silenceIfQuiet() {
         MAIN.post(() -> {
             synchronized (autos) {
-                if (!autos.isEmpty()) return;
+                if (!loud.isEmpty()) return;
             }
             if (player != null) {
                 try { player.stop(); } catch (Exception ignored) { }
@@ -210,7 +245,7 @@ public class AlarmRing extends Service {
                 }
                 long on = screenOnAt > 0 ? SystemClock.elapsedRealtime() - screenOnAt : Long.MAX_VALUE;
                 long limit = Settings.System.getLong(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 30000L) - 1500L;
-                if (AlarmActivity.showing() || on < limit) dismissAll();
+                if (anyLoud() && (AlarmActivity.showing() || on < limit)) dismissAll();
             }
         };
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
@@ -224,7 +259,7 @@ public class AlarmRing extends Service {
             session.setPlaybackToRemote(new VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 10, 5) {
                 @Override
                 public void onAdjustVolume(int direction) {
-                    dismissAll();
+                    if (anyLoud()) dismissAll();
                 }
             });
             session.setPlaybackState(new PlaybackState.Builder()
@@ -237,6 +272,7 @@ public class AlarmRing extends Service {
             @Override
             public void onChange(boolean self) {
                 AudioManager a = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (!anyLoud()) return;
                 for (int i = 0; i < STREAMS.length; i++) {
                     if (a.getStreamVolume(STREAMS[i]) != vols[i]) {
                         dismissAll();

@@ -62,6 +62,19 @@ public class AlarmActivity extends Activity {
         super.onPause();
     }
 
+    /** Swiped home (or switched away) without answering: go quiet, keep the notification, snooze later. */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // the power button turns the screen off: AlarmRing dismisses the alarm for that, so leave it alone here
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        boolean screenOn = pm == null || pm.isInteractive();
+        if (alarm != null && screenOn && !isFinishing() && !isChangingConfigurations()) {
+            AlarmRing.leave(this, nid, alarm.toString());
+            finish();
+        }
+    }
+
     @Override
     protected void onDestroy() {
         open.remove(this);
