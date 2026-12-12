@@ -41,6 +41,11 @@ public class AlarmActivity extends Activity {
         for (AlarmActivity a : new java.util.ArrayList<>(open)) a.finish();
     }
 
+    /** That alarm snoozed itself: close its screen. */
+    static void close(int nid) {
+        for (AlarmActivity a : new java.util.ArrayList<>(open)) if (a.nid == nid) a.finish();
+    }
+
     static boolean showing() {
         return resumed > 0;
     }

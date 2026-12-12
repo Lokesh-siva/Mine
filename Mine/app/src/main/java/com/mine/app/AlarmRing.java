@@ -9,7 +9,9 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.database.ContentObserver;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.media.VolumeProvider;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -19,20 +21,35 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.Settings;
 
+import org.json.JSONObject;
+
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * Runs only while an alarm rings. Pressing a side button (volume up/down or power) dismisses
  * every ringing alarm, without opening the notification.
+ *
+ * The sound and vibration are played here on the alarm stream (not by the notification), so they come
+ * through when the phone is on silent or vibrate. An alarm nobody answers within a minute snoozes for an hour.
  */
 public class AlarmRing extends Service {
     private static final int[] STREAMS = {AudioManager.STREAM_ALARM, AudioManager.STREAM_RING,
             AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION};
     private static final long MAX_RING = 10 * 60 * 1000L; // same as the notification's timeout
     private static AlarmRing live;
+    private static final long AUTO_SNOOZE_AFTER = 60 * 1000L;
+    private static final int AUTO_SNOOZE_MIN = 60;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final Map<Integer, Runnable> autos = new HashMap<>(); // ringing alarm → its auto-snooze
+    private static MediaPlayer player;
+    private static Vibrator vib;
 
     private final Set<Integer> ringing = new LinkedHashSet<>();
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -45,7 +62,8 @@ public class AlarmRing extends Service {
     private ContentObserver volObs;
 
     /** Posts the ringing alarm as this service's notification, falling back to a plain notification. */
-    static void ring(Context c, int nid, Notification n) {
+    static void ring(Context c, int nid, Notification n, String json) {
+        startSound(c, nid, json);
         try {
             Intent i = new Intent(c, AlarmRing.class).putExtra("nid", nid).putExtra("n", n);
             c.startForegroundService(i);
@@ -60,6 +78,92 @@ public class AlarmRing extends Service {
         AlarmRing s = live;
         if (s != null) s.remove(nid);
         nm.cancel(nid);
+        stopSound(nid);
+    }
+
+    /** Ring this alarm (sound + vibration) until it is handled, and snooze it for an hour if nobody answers. */
+    private static void startSound(Context c, int nid, String json) {
+        Context app = c.getApplicationContext();
+        synchronized (autos) {
+            Runnable old = autos.remove(nid);
+            if (old != null) MAIN.removeCallbacks(old);
+            Runnable auto = () -> autoSnooze(app, nid, json);
+            autos.put(nid, auto);
+            MAIN.postDelayed(auto, AUTO_SNOOZE_AFTER);
+        }
+        MAIN.post(() -> {
+            AudioAttributes aa = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            if (player == null) {
+                player = play(app, AlarmReceiver.tone(app), aa);
+                if (player == null) player = play(app, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM), aa);
+            }
+            if (vib == null) {
+                try {
+                    vib = (Vibrator) app.getSystemService(VIBRATOR_SERVICE);
+                    if (vib != null) vib.vibrate(VibrationEffect.createWaveform(new long[]{0, 700, 500, 700, 500}, 1), aa);
+                } catch (Exception ignored) { }
+            }
+        });
+    }
+
+    private static MediaPlayer play(Context c, android.net.Uri uri, AudioAttributes aa) {
+        if (uri == null) return null;
+        MediaPlayer mp = new MediaPlayer();
+        try {
+            mp.setAudioAttributes(aa);
+            mp.setDataSource(c, uri);
+            mp.setLooping(true);
+            mp.prepare();
+            mp.start();
+            return mp;
+        } catch (Exception e) {
+            mp.release();
+            return null;
+        }
+    }
+
+    /** This alarm was handled; when none is left ringing, go quiet. nid 0 = all of them. */
+    private static void stopSound(int nid) {
+        synchronized (autos) {
+            if (nid == 0) {
+                for (Runnable r : autos.values()) MAIN.removeCallbacks(r);
+                autos.clear();
+            } else {
+                Runnable r = autos.remove(nid);
+                if (r != null) MAIN.removeCallbacks(r);
+            }
+            if (!autos.isEmpty()) return;
+        }
+        MAIN.post(() -> {
+            synchronized (autos) {
+                if (!autos.isEmpty()) return;
+            }
+            if (player != null) {
+                try { player.stop(); } catch (Exception ignored) { }
+                player.release();
+                player = null;
+            }
+            if (vib != null) {
+                vib.cancel();
+                vib = null;
+            }
+        });
+    }
+
+    /** No answer for a minute: snooze it for an hour and close its screen. */
+    private static void autoSnooze(Context c, int nid, String json) {
+        synchronized (autos) {
+            if (autos.remove(nid) == null) return;
+            autos.put(nid, () -> { }); // keep ringing state until done() below
+        }
+        try {
+            AlarmScheduler.snooze(c, new JSONObject(json), AUTO_SNOOZE_MIN);
+        } catch (Exception ignored) { }
+        AlarmActivity.close(nid);
+        done(c, nid);
     }
 
     @Override
@@ -149,6 +253,7 @@ public class AlarmRing extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         for (int id : ringing) nm.cancel(id);
         ringing.clear();
+        stopSound(0);
         AlarmActivity.closeAll();
         quit();
     }

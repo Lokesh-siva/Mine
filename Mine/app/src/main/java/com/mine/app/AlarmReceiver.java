@@ -53,7 +53,7 @@ public class AlarmReceiver extends BroadcastReceiver {
 
     // A channel's sound can't change once created, so each tone choice gets a new channel id
     static String channel(Context c) {
-        return "mine_alarms_v" + c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("ver", 2);
+        return "mine_alarms_s" + c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("ver", 2);
     }
 
     static Uri tone(Context c) {
@@ -85,16 +85,15 @@ public class AlarmReceiver extends BroadcastReceiver {
         if (nm.getNotificationChannel(id) != null) return;
         // the first channel showed full details on the lock screen; replace it with a private one
         if (nm.getNotificationChannel("mine_alarms_v1") != null) nm.deleteNotificationChannel("mine_alarms_v1");
+        // older channels played the tone themselves, which silent mode mutes; the app plays it now
+        for (NotificationChannel old : nm.getNotificationChannels()) {
+            if (old.getId().startsWith("mine_alarms_v")) nm.deleteNotificationChannel(old.getId());
+        }
         NotificationChannel ch = new NotificationChannel(id, "Alarms & reminders", NotificationManager.IMPORTANCE_HIGH);
         ch.setDescription("Task, habit, bill, gym and focus timer alarms");
-        Uri sound = tone(c);
-        AudioAttributes aa = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
-        ch.setSound(sound, aa);
-        ch.enableVibration(true);
-        ch.setVibrationPattern(new long[]{0, 700, 500, 700, 500, 700});
+        // no sound or vibration on the channel: AlarmRing plays both on the alarm stream, so silent mode can't mute them
+        ch.setSound(null, null);
+        ch.enableVibration(false);
         ch.enableLights(true);
         ch.setLightColor(Theme.accent(c));
         ch.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
@@ -180,6 +179,6 @@ public class AlarmReceiver extends BroadcastReceiver {
 
         Notification n = b.build();
         n.flags |= Notification.FLAG_INSISTENT;
-        AlarmRing.ring(c, nid, n); // posts it and listens for a side button to dismiss
+        AlarmRing.ring(c, nid, n, json); // rings, posts it and listens for a side button to dismiss
     }
 }
