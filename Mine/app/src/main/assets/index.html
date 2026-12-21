@@ -189,6 +189,14 @@ button.cbar{cursor:pointer}
 .gday.done{background:var(--soft)}.gday.done b{color:var(--accent)}
 .gitem{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 2px;color:inherit}
 .gitem b{display:block;font-weight:600}.gitem .tiny{display:block}
+.gmus{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}.gmus .chip{font-size:.72rem;padding:3px 9px}
+.gmline{color:var(--accent);font-weight:600}
+.gmw{display:grid;grid-template-columns:84px 1fr 30px;align-items:center;gap:8px;padding:3px 0;font-size:.82rem}
+.gmw i{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.gmw b{display:block;height:100%;background:var(--accent);border-radius:99px}
+.gmw span:last-child{text-align:right}
+.gwu-list{border:1px solid var(--line);border-radius:14px;padding:4px 12px;margin-top:4px}
+.gwu-row{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}.gwu-row:first-child{border-top:0}
+.gwu-row .num{color:var(--faint);min-width:18px}
 .gitem svg{width:16px;height:16px;color:var(--faint);flex:none}
 .gnum{min-width:28px;height:28px;border-radius:8px;background:var(--surface2);display:grid;place-items:center;font-size:.75rem;font-weight:800;color:var(--muted);flex:none}
 .gstart{padding:12px;font-size:1rem}
@@ -1659,8 +1667,8 @@ function upcomingAlarms(fromMs,toMs){
   if(modOn('gym')&&S.gym){const r=S.gym.rem,at=(d,t,plus)=>{const [hh,mm]=(t||'07:00').split(':').map(Number);const x=new Date(d);x.setHours(hh,mm+(plus||0),0,0);return x};
     const nx=gymNext();
     days.forEach(d=>{const s=ymd(d),w=gymWeek(s);
-      const nd=nx&&gymProg()==='inbody'&&nx.seq%7===6&&!gymSeqDone(nx.seq)?gymSeq(nx.seq+1):nx; // the optional Monday never gets a reminder
-      if(r.workout&&nd&&!(gymProg()==='inbody'&&d.getDay()===1)&&!S.gym.logs.some(l=>l.date===s))push('g:w@'+s,'gym','',nd.emoji+' '+nd.title,'Next workout · '+nd.label+'. Away from the gym? Do a home workout.',at(d,r.workoutTime));
+      const nd=nx; // gymNext already steps past the optional walk
+      if(r.workout&&nd&&!S.gym.logs.some(l=>l.date===s))push('g:w@'+s,'gym','',nd.emoji+' '+nd.title,'Next workout · '+nd.label+'. Away from the gym? Do a home workout.',at(d,r.workoutTime));
       if(w<1||w>24)return;
       if(r.weigh&&[1,3,5].includes(d.getDay()))push('g:kg@'+s,'gym','','⚖️ Weigh-in','After the toilet, before food. Log it in Gym.',at(d,r.weighTime));
       if(r.waist&&d.getDate()===1)push('g:waist@'+s,'gym','','📏 Measure your waist','At the navel, then log it in Gym',at(d,r.weighTime,2));
@@ -2030,13 +2038,13 @@ const fiveWeek=()=>Math.floor(gymPos()/(gymRot()?gymRotLen():7))+1;
 // Sat and Sun at the school ground (no equipment); Mon is rest or an easy recovery walk + stretching.
 const INBODY={date:'2026-11-15',w:96.9,bf:33.6,fat:32.5,smm:36.8,vf:13,bmr:1760,score:67};
 const INB=[
-  {n:'Chest, shoulders & arms',e:'💪',day:'Tue',x:[['incline-db-press'],['db-bench'],['db-shoulder-press'],['lateral-raise'],['triceps-pushdown'],['oh-triceps'],['cable-crunch']]},
-  {n:'Legs & core',e:'🦵',day:'Wed',x:[['goblet-squat'],['db-rdl'],['walking-lunge','15 per leg'],['leg-curl'],['leg-extension'],['calf-raise'],['woodchop','15 per side']]},
-  {n:'Back & biceps',e:'🎯',day:'Thu',x:[['lat-pulldown'],['seated-row'],['chest-row'],['face-pull'],['db-curl'],['hammer-curl'],['russian-twist','15 per side']]},
-  {n:'Athletic full body',e:'⚡',day:'Fri',x:[['leg-press'],['machine-chest-press'],['close-pulldown'],['hip-thrust'],['machine-shoulder-press'],['cable-crunch'],['farmers-carry','30 m']]},
-  {n:'Ground: runs + circuit',e:'🏃',day:'Sat',cardio:1,x:[]},
-  {n:'Ground: steady run + core',e:'🌳',day:'Sun',cardio:1,x:[]},
-  {n:'Rest or recovery walk',e:'😴',day:'Mon',rest:1,x:[]}
+  {n:'Chest, shoulders & arms',e:'💪',s:'Chest',day:'Tue',x:[['incline-db-press'],['db-bench'],['db-shoulder-press'],['lateral-raise'],['triceps-pushdown'],['oh-triceps'],['cable-crunch']]},
+  {n:'Legs & core',e:'🦵',s:'Legs',day:'Wed',x:[['goblet-squat'],['db-rdl'],['walking-lunge','15 per leg'],['leg-curl'],['leg-extension'],['calf-raise'],['woodchop','15 per side']]},
+  {n:'Back & biceps',e:'🎯',s:'Back',day:'Thu',x:[['lat-pulldown'],['seated-row'],['chest-row'],['face-pull'],['db-curl'],['hammer-curl'],['russian-twist','15 per side']]},
+  {n:'Athletic full body',e:'⚡',s:'Full',day:'Fri',x:[['leg-press'],['machine-chest-press'],['close-pulldown'],['hip-thrust'],['machine-shoulder-press'],['cable-crunch'],['farmers-carry','30 m']]},
+  {n:'Ground: runs + circuit',e:'🏃',s:'Sprint',day:'Sat',cardio:1,x:[]},
+  {n:'Ground: steady run + core',e:'🌳',s:'Jog',day:'Sun',cardio:1,x:[]},
+  {n:'Recovery walk (optional)',e:'😴',s:'Walk',day:'Mon',rest:1,x:[]}
 ];
 // Starting weight for 3 × 15 at 97 kg body weight, how much it goes up each week, the plate/dumbbell step, and a ceiling.
 // ea: per dumbbell (one in each hand). Machines and cables: the stack. Hip thrust: bar + plates.
@@ -2099,13 +2107,13 @@ function inbodyDay(d,w){
     const core=[['dead-bug','15 per side'],['leg-raise','15'],['glute-bridge',st>=2?'15 single-leg, each leg':'15'],['side-plank',['20 sec each side','30 sec each side','40 sec each side','45 sec each side'][st]]];
     return {kind:'cardio',title:f.n,emoji:f.e,circuit:0,items:[{ex:'jog',mins:m,note:`${m} min steady jog around the ground at an easy pace. Walk for a minute whenever you need to; just keep moving.`},
       ...core.map(([ex,reps])=>({ex,sets:R,reps,rest:30})),cool],
-      note:'At the school ground, no equipment. A long, easy run at a pace where you can still talk (this is where fat burns best), then 3 sets of core work on the grass. Very sore or tired from Saturday? Swap the run for a brisk walk.'};
+      note:'At the school ground, no equipment. A long, easy run at a pace where you can still talk (this is where fat burns best), then 3 sets of core work on the grass. Very sore or tired from the last ground day? Swap the run for a brisk walk.'};
   }
   // Monday: rest, or an easy walk and stretching if you feel like moving
   if(d===6){
     const st2=[['worlds-greatest','5 per side'],['leg-swings','10 per leg'],['hip-circles','8 each direction'],['torso-twist','10 per side'],['arm-circles','10 forward, 10 backward'],['ankle-rocks','10 per side']];
     return {kind:'walk',title:f.n,emoji:f.e,circuit:0,optional:1,items:[{ex:'walk',mins:30,note:'30 min easy walk, at the ground or anywhere'},...st2.map(([ex,reps])=>({ex,sets:1,reps,rest:0}))],
-      note:'Optional. Full rest is fine: recovery is when your body adjusts. If you feel like moving, do an easy walk and loosen up. Sleep 7–8 hours and keep your protein up. Tuesday you’re back at the gym.'};
+      note:'Optional. Full rest is fine: recovery is when your body adjusts. If you feel like moving, do an easy walk and loosen up. Sleep 7–8 hours and keep your protein up. It’s skipped unless you pick it.'};
   }
   // Tue–Fri at the gym: 3 × 15 with weights, short rests, then an incline walk to burn fat
   const seq=(w-1)*7+d;
@@ -2171,7 +2179,7 @@ const gymPos=()=>S.gym.pos[gymProg()]||0;
 // Workout number i in the program's order, with no dates: the trainer's Day 1–6 on repeat, or the guide's 24 weeks × 7 days
 function gymSeq(i){return withWarmup(gymSeqRaw(i))}
 function gymSeqRaw(i){
-  if(gymRot()){const L=gymRotLen(),d=((i%L)+L)%L;return Object.assign({seq:i,label:(gymWeekly()?'Week '+(Math.floor(i/L)+1)+' · ':'')+'Day '+(d+1)+(gymProg()==='inbody'?' · '+INB[d].day:''),week:Math.floor(i/L)+1},gymProg()==='inbody'?inbodyDay(d,Math.floor(i/L)+1):gymProg()==='five'?fiveDay(d,Math.floor(i/L)+1):trainerDay(1,d+1))}
+  if(gymRot()){const L=gymRotLen(),d=((i%L)+L)%L;return Object.assign({seq:i,label:gymWeekly()?'Week '+(Math.floor(i/L)+1):'Day '+(d+1),short:gymProg()==='inbody'?INB[d].s:null,week:Math.floor(i/L)+1},gymProg()==='inbody'?inbodyDay(d,Math.floor(i/L)+1):gymProg()==='five'?fiveDay(d,Math.floor(i/L)+1):trainerDay(1,d+1))}
   if(i<0||i>=168) return null;
   const w=Math.floor(i/7)+1,d=i%7;return Object.assign({seq:i,label:'Week '+w+' · Day '+(d+1),week:w},gymDay(w,[1,2,3,4,5,6,0][d]));
 }
@@ -2185,8 +2193,8 @@ function withWarmup(x){
   if(x.kind==='gym') wu.push({ex:'warmup-bike',mins:3,note:'3 min easy bike to finish the warm-up',wu:true});
   return Object.assign({},x,{items:wu.concat(items)});
 }
-// The Monday rest/recovery day is optional: on any other day it doesn't hold up Tuesday's gym workout
-const gymNext=()=>{const p=gymPos();if(gymProg()==='inbody'&&p%7===6&&new Date().getDay()!==1&&!gymSeqDone(p))return gymSeq(p+1);return gymSeq(p)};
+// The recovery walk is optional: it never holds up the next workout
+const gymNext=()=>{const p=gymPos();if(gymProg()==='inbody'&&p%7===6&&!gymSeqDone(p))return gymSeq(p+1);return gymSeq(p)};
 const gymSeqDone=i=>S.gym.logs.some(l=>l.seq===i&&l.prog===gymProg());
 const gymKey=x=>x.home?'h:'+x.home:String(x.seq);
 // For days at home or travelling: mostly running and cardio, a little bodyweight work. The gym workout stays next in line.
@@ -2221,6 +2229,25 @@ function gymBest(ex){let b=null;gymHist(ex).forEach(h=>h.sets.forEach(s=>{if(+s.
 const gymLast=ex=>{const h=gymHist(ex);return h.length?h[h.length-1]:null};
 function gymWeekAvg(w){const a=dayNum(S.gym.start)+(w-1)*7,v=S.gym.body.filter(b=>b.w&&dayNum(b.date)>=a&&dayNum(b.date)<a+7).map(b=>+b.w);return v.length?r2(v.reduce((x,y)=>x+y,0)/v.length):null}
 
+// Muscle groups an exercise works, in the order its description lists them (first = main one)
+const MGRP=[['Chest',/chest/i],['Shoulders',/shoulder/i],['Triceps',/tricep/i],['Biceps',/bicep/i],['Back',/back|lats?\b|traps/i],['Quads',/quad/i],['Hamstrings',/hamstring/i],['Glutes',/glute/i],['Calves',/calf|calves/i],['Core',/abs\b|core|oblique/i],['Forearms',/forearm|grip/i],['Cardio',/heart/i]];
+function exGroups(k){const m=(EX[k]&&EX[k].m)||'';if(['time','interval'].includes(exType(k)))return /heart/i.test(m)?['Cardio']:[];return MGRP.map(([g,r])=>{const f=m.search(r);return f<0?null:[g,f]}).filter(Boolean).sort((a,b)=>a[1]-b[1]).map(z=>z[0]).filter((g,i,a)=>a.indexOf(g)===i)}
+// Score each group by sets: full for the main muscle, half for the others
+function musScore(list){const sc={};list.forEach(([ex,n])=>exGroups(ex).forEach((g,j)=>{sc[g]=(sc[g]||0)+(j?.5:1)*n}));return sc}
+function sessMuscles(x){if(x.kind==='walk')return [];const sc=musScore(x.items.filter(it=>!it.wu).map(it=>[it.ex,it.sets||1]));return Object.keys(sc).sort((a,b)=>sc[b]-sc[a])}
+function musChips(x){const g=sessMuscles(x);if(!g.length)return '';
+  return `<div class="gmus"><span class="tiny muted">Trains</span>${g.map((m,i)=>`<span class="chip${i<3&&m!=='Cardio'?' on':''}">${m==='Cardio'?'❤️ ':''}${esc(m)}</span>`).join('')}</div>`}
+// What you've worked in the last 7 days, so you can pick a workout for what's been missed
+function gymMusWeek(){
+  const from=dayNum(todayS())-6,logs=S.gym.logs.filter(l=>dayNum(l.date)>=from);
+  const sc=musScore([].concat(...logs.map(l=>(l.items||[]).map(it=>[it.ex,(it.sets||[]).length]))));
+  const G=['Chest','Shoulders','Back','Biceps','Triceps','Quads','Hamstrings','Glutes','Calves','Core','Cardio'],max=Math.max(9,...G.map(g=>sc[g]||0));
+  const miss=G.filter(g=>g!=='Cardio'&&!(sc[g]>0));
+  return `<div class="panel"><div class="panel-head"><h3>Muscles this week</h3><span class="tiny muted">last 7 days · sets</span></div>
+    ${G.map(g=>{const v=Math.round((sc[g]||0)*10)/10;return `<div class="gmw"><span>${esc(g)}</span><i><b style="width:${v/max*100}%"></b></i><span class="num tiny ${v?'':'muted'}">${v||'—'}</span></div>`}).join('')}
+    <p class="tiny muted" style="margin:8px 0 0">${logs.length?miss.length?'Not trained yet: '+miss.join(', ')+'.':'Everything worked this week. 🎉':'Finish a workout and the muscles it trained show up here.'}</p></div>`;
+}
+
 /* ================= gym: screens ================= */
 function viewGym(){
   gymInit();
@@ -2232,9 +2259,10 @@ function viewGym(){
 function gymSessCard(x,opts={}){
   const key=gymKey(x),done=!x.home&&gymSeqDone(x.seq),cur=S.gym.cur&&S.gym.cur.key===key;
   return `<div class="panel gsess"><div class="panel-head"><div><div class="tiny muted" style="font-weight:700;letter-spacing:.06em;text-transform:uppercase">${esc(opts.label||x.label)}</div><h3 style="font-size:1.3rem;margin-top:2px">${x.emoji} ${esc(x.title)}</h3></div>${done?`<span class="chip on">${I.check} Done</span>`:''}</div>
+    ${musChips(x)}
     ${x.note?`<p class="small muted" style="margin:0 0 8px">${esc(x.note)}</p>`:''}
-    ${(()=>{const wu=x.items.filter(z=>z.wu);return wu.length?`<button class="gitem" data-act="gym-warmup" data-v="${gymKey(x)}"><span class="gnum">🤸</span><span class="grow" style="min-width:0"><b>Daily warm-up</b><span class="tiny muted">${wu.filter(z=>z.sets).length} moves${wu.some(z=>z.mins)?' + 3 min bike':''}</span></span>${I.right}</button>`:''})()}
-    ${x.items.map((it,i)=>it.wu?'':`${x.circuit&&i===x.items.findIndex(z=>z.sets&&!z.wu)?`<div class="tiny" style="font-weight:700;margin:10px 0 2px">Then ${x.circuit} rounds of:</div>`:''}<button class="gitem" data-act="gym-ex" data-v="${it.ex}"><span class="gnum">${i+1-x.items.filter(z=>z.wu).length}</span><span class="grow" style="min-width:0"><b>${esc(EX[it.ex].n)}</b><span class="tiny muted">${esc(gymItemLine(it,x.circuit&&it.sets))}</span></span>${I.right}</button>`).join('')}
+    ${(()=>{const wu=x.items.filter(z=>z.wu);return wu.length?`<button class="gitem" data-act="gym-warmup" data-v="${gymKey(x)}"><span class="gnum">🤸</span><span class="grow" style="min-width:0"><b>Warm-up</b><span class="tiny muted">Step 1 of the workout · ${wu.filter(z=>z.sets).length} moves${wu.some(z=>z.mins)?' + 3 min bike':''}</span></span>${I.right}</button>`:''})()}
+    ${x.items.map((it,i)=>it.wu?'':`${x.circuit&&i===x.items.findIndex(z=>z.sets&&!z.wu)?`<div class="tiny" style="font-weight:700;margin:10px 0 2px">Then ${x.circuit} rounds of:</div>`:''}<button class="gitem" data-act="gym-ex" data-v="${it.ex}"><span class="gnum">${i+1-x.items.filter(z=>z.wu).length}</span><span class="grow" style="min-width:0"><b>${esc(EX[it.ex].n)}</b><span class="tiny muted">${esc(gymItemLine(it,x.circuit&&it.sets))}</span>${EX[it.ex].m?`<span class="tiny gmline">${esc(EX[it.ex].m)}</span>`:''}</span>${I.right}</button>`).join('')}
     <div class="row wrap" style="margin-top:12px;gap:8px"><button class="btn ${done?'':'primary'} grow gstart" data-act="gym-start" data-v="${key}">${I.play} ${cur?'Resume workout':done?'Do it again':'Start workout'}</button>${opts.extra||''}</div></div>`;
 }
 function gymHomePanel(){
@@ -2249,14 +2277,13 @@ function gymWeekHero(nx){
   const detail=prog==='inbody'?`3 × 15 · ${stage.rest} s rest · ${stage.fin} min walk${stage.deload?' · lighter week':''}`:prog==='five'?`${stage.rounds} rounds · ${stage.fin} min finisher${stage.deload?' · lighter week':''}`:prog==='plan'&&gymDeload(w)?'Deload week':'';
   const doneThisWeek=[...Array(L)].filter((_,i)=>gymSeqDone(nx.seq-nx.seq%L+i)).length;
   return `<div class="gweekhero"><div class="gwh-num"><span>WEEK</span><b class="num">${w}</b>${prog==='trainer'?'':'<i>of 24</i>'}</div>
-    <div class="grow" style="min-width:0"><div class="gwh-stage">${esc(name)}</div><div class="gwh-day">Next up: <b>Day ${d} of ${L}</b></div>${detail?`<div class="tiny muted">${esc(detail)}</div>`:''}
+    <div class="grow" style="min-width:0"><div class="gwh-stage">${esc(name)}</div><div class="gwh-day">Next up: <b>${esc(nx.short&&gymProg()!=='trainer'?nx.title:'Day '+d+' of '+L)}</b></div><div class="tiny muted">${doneThisWeek} of ${L} done this week</div>${detail?`<div class="tiny muted">${esc(detail)}</div>`:''}
     <div class="gwh-bar" aria-label="${doneThisWeek} of ${L} done this week">${[...Array(L)].map((_,i)=>`<i class="${i<doneThisWeek?'on':''}${i===d-1?' cur':''}"></i>`).join('')}</div></div></div>`;
 }
 function gymTodayTab(){
   const n=todayS(),nx=gymNext(),nu=GNUTR(Math.max(1,Math.min(24,gymWeek(n)))),today=S.gym.logs.filter(l=>l.date===n);
   let main=today.length?`<div class="gdone">${I.check}<div class="grow"><b>Done today</b>${today.map(l=>`<div class="row small" style="gap:6px"><span class="grow">${l.home?'🏠 ':''}${esc(l.title)}</span><button class="btn sm ghost" data-act="gym-log-del" data-id="${l.id}">Undo</button></div>`).join('')}</div></div>`:'';
-  const ib=gymProg()==='inbody',rest=ib&&new Date().getDay()===1,monSess=rest&&nx&&nx.seq%7===6,wkend=!ib&&[0,6].includes(new Date().getDay());
-  if(rest&&!monSess&&!today.length) main+=`<div class="panel"><h3>😴 Monday: rest day</h3><p class="small muted" style="margin:6px 0 0">No workout today. Rest helps your muscles recover and grow. A short easy walk and some stretching are fine; sleep 7–8 hours and keep your protein up. Tuesday you’re back at the gym.</p></div>`;
+  const ib=gymProg()==='inbody',rest=false,monSess=false,wkend=!ib&&[0,6].includes(new Date().getDay());
   if(wkend) main+=gymHomePanel().replace('🏠 At home or travelling?','🏠 Weekend at hometown?');
   main+=nx?gymSessCard(nx,{label:(wkend?'Back at the gym · ':monSess?'Today · optional · ':rest?'Tomorrow · ':'Next workout · ')+nx.label,extra:`<button class="btn" data-act="gym-skip">Skip</button>`})
     :`<div class="panel"><div class="empty">You finished all 24 weeks. Keep going at about 1,900–2,000 calories until you reach 75–78 kg. Switch to your trainer’s circuit in settings, or start the guide again.</div><button class="btn" data-act="gym-setpos" data-v="0">Start the guide again</button></div>`;
@@ -2264,10 +2291,11 @@ function gymTodayTab(){
   // the round of workouts you're in: Day 1–6, or this week of the guide
   let strip='';
   if(nx){const cnt=gymRot()?gymRotLen():7,n0=nx.seq-nx.seq%cnt;
-    strip=[...Array(cnt)].map((_,i)=>{const s=gymSeq(n0+i),d=gymSeqDone(n0+i);return `<button class="gday${n0+i===nx.seq?' now':''}${d?' done':''}" data-act="gym-day" data-v="${n0+i}"><span>D${i+1}</span><b>${d?'✓':s.emoji}</b></button>`}).join('');}
+    strip=[...Array(cnt)].map((_,i)=>{const s=gymSeq(n0+i),d=gymSeqDone(n0+i);return `<button class="gday${n0+i===nx.seq?' now':''}${d?' done':''}" data-act="gym-day" data-v="${n0+i}"><span>${esc(s.short||'D'+(i+1))}</span><b>${d?'✓':s.emoji}</b></button>`}).join('');}
   return `${gymWeekHero(nx)}<div class="gmotiv"><span>💬</span><div>${esc(gymMotiv(n))}</div></div>
   ${strip?`<div class="gweek" style="grid-template-columns:repeat(${gymRot()?gymRotLen():7},1fr)">${strip}</div>`:''}
   <div class="grid2"><div>${main}</div><div>
+    ${gymMusWeek()}
     ${nx?`<div class="panel"><h3>Tip</h3><p class="small muted" style="margin:6px 0 0">${esc(gymWeekTip(nx.week))}</p></div>`:''}
     <div class="panel"><div class="panel-head"><h3>Today’s food targets</h3></div><div class="gnut"><div><b class="num">${nu.k.toLocaleString('en-IN')}</b><span>kcal</span></div><div><b class="num">${nu.p} g</b><span>protein</span></div><div><b class="num">${nu.c} g</b><span>carbs</span></div><div><b class="num">${nu.f} g</b><span>fat</span></div></div><p class="tiny muted" style="margin:8px 0 0">Protein first: 4 meals of 30–40 g. Drink 3–4 litres of water.</p></div>
     <div class="panel"><div class="panel-head"><h3>Body</h3><button class="btn sm" data-act="gym-weigh">${I.plus} Log weight</button></div>${gymBodySummary()}</div>
@@ -2290,15 +2318,15 @@ function inbodyPanel(){
 }
 function fiveLadder(){
   const w=fiveWeek(),rows=[[1,2,'1–2'],[3,4,'3–4'],[5,6,'5–6'],[7,11,'7–11'],[12,12,'12'],[13,17,'13–17'],[18,18,'18'],[19,24,'19+']];
-  return `<div class="panel"><h3>How it builds up</h3><p class="small muted" style="margin:6px 0 8px">Each pass through Day 1–${gymRotLen()} is one week. You’re in week ${w}.</p>
+  return `<div class="panel"><h3>How it builds up</h3><p class="small muted" style="margin:6px 0 8px">Each round of all ${gymRotLen()} workouts is one week, on whatever days you go. You’re in week ${w}.</p>
     ${rows.map(([a,b,l])=>{const lv=gymLevel(a),on=w>=a&&(w<=b||(b===24));return `<div class="row small" style="padding:6px 8px;border-radius:8px;${on?'background:var(--soft);':''}"><b style="min-width:62px">Wk ${l}</b><span class="grow">${esc(lv.name)}</span><span class="tiny muted" style="text-align:right">${weekLine(lv)}</span></div>`}).join('')}</div>`;
 }
 function gymPlanTab(){
-  const p=gymPos(),row=(s,i)=>`<button class="gitem" data-act="gym-day" data-v="${s.seq}"><span class="gnum">D${i+1}</span><span class="grow"><b>${s.emoji} ${esc(s.title)}</b><span class="tiny muted">${s.items.length} item${s.items.length>1?'s':''}${s.seq===p?' · next up':''}</span></span>${gymSeqDone(s.seq)?`<span class="pos">${I.check}</span>`:I.right}</button>`;
+  const p=gymPos(),row=(s,i)=>`<button class="gitem" data-act="gym-day" data-v="${s.seq}"><span class="gnum">${s.short?s.emoji:'D'+(i+1)}</span><span class="grow"><b>${s.short?'':s.emoji+' '}${esc(s.title)}</b><span class="tiny muted">${s.items.length} item${s.items.length>1?'s':''}${s.seq===p?' · next up':''}</span></span>${gymSeqDone(s.seq)?`<span class="pos">${I.check}</span>`:I.right}</button>`;
   // the 5-day plan: every week laid out, grouped by stage, like the 6-month guide
   if(gymWeekly()){
     const L=gymRotLen(),cw=fiveWeek(),sub=s=>{const main=s.items.filter(i=>!i.wu),n=main.filter(i=>i.sets).length,c=main.filter(i=>!i.sets),cn={jog:'jog',bike:'bike','bike-int':'bike',walk:'walk','incline-walk':'hill walk'};return [(s.circuit?s.circuit+' rounds':''),(n?n+' exercises':'')].concat(c.map(f=>f.mins?f.mins+' min '+(cn[f.ex]||'cardio'):f.rounds+' '+({'run-int':'run ','bike-int':'bike '}[f.ex]||'')+'intervals')).filter(Boolean).join(' · ')};
-    const drow=(x,i)=>`<button class="gitem" data-act="gym-day" data-v="${x.seq}"><span class="gnum">D${i+1}</span><span class="grow"><b>${x.emoji} ${esc(x.title)}</b><span class="tiny muted">${esc(sub(x))}${x.seq===p?' · next up':''}</span></span>${gymSeqDone(x.seq)?`<span class="pos">${I.check}</span>`:I.right}</button>`;
+    const drow=(x,i)=>`<button class="gitem" data-act="gym-day" data-v="${x.seq}"><span class="gnum">${x.short?x.emoji:'D'+(i+1)}</span><span class="grow"><b>${x.short?'':x.emoji+' '}${esc(x.title)}</b><span class="tiny muted">${esc(sub(x))}${x.short&&sessMuscles(x).length?' · '+esc(sessMuscles(x).filter(m=>m!=='Cardio').slice(0,3).join(', ')):''}${x.seq===p?' · next up':''}</span></span>${gymSeqDone(x.seq)?`<span class="pos">${I.check}</span>`:I.right}</button>`;
     let html=(gymProg()==='inbody'?inbodyPanel():'')+fiveLadder();let last='';
     for(let w=1;w<=24;w++){
       const lv=gymLevel(w); if(lv.name!==last){html+=`<h3 class="gphase">${esc(lv.name)}</h3>`;last=lv.name}
@@ -2306,7 +2334,7 @@ function gymPlanTab(){
       html+=`<div class="panel gwk${w===cw?' cur':''}"><button class="gwk-h" data-act="gym-week" data-v="${w}"><b>Week ${w}${lv.deload?' · deload':''}</b><span class="tiny muted">${weekLine(lv)}</span><span class="grow"></span><span class="tiny ${done?'pos':'muted'}">${done}/${L}</span></button>
         ${open?`<div style="margin-top:8px">${ss.map(drow).join('')}<p class="tiny muted" style="margin:8px 2px 0">${esc(gymWeekTip(w))}</p></div>`:''}</div>`;
     }
-    return html+`<p class="tiny muted" style="margin:4px 2px 14px">After week 24 it keeps going at the week 19+ level. Tap any day to see every exercise, start it, or make it your next workout.</p>`+gymHomePanel();
+    return html+`<p class="tiny muted" style="margin:4px 2px 14px">After week 24 it keeps going at the week 19+ level. Tap any workout to see every exercise, start it, or make it your next one.</p>`+gymHomePanel();
   }
   if(gymRot()){const L=gymRotLen(),n0=p-p%L;
     return `<div class="panel"><h3>${gymProg()==='five'?'Your 5-day plan':'Your gym’s circuit'}</h3><p class="small muted" style="margin:6px 0 4px">Do them in order whenever you can. Finishing one moves you to the next; after Day ${L} it starts again at Day 1.${gymProg()==='five'?' Built from your gym’s circuits, plus a legs day, a cardio day, core work and a cardio finisher.':''}</p>${[...Array(L)].map((_,i)=>row(gymSeq(n0+i),i)).join('')}</div>${gymProg()==='five'?fiveLadder():''}${gymHomePanel()}`;}
@@ -2392,7 +2420,7 @@ function gymSettingsSheet(){
   const g=S.gym,r=g.rem,tg=(k,l,d,time)=>`<div class="row" style="padding:8px 0;align-items:flex-start"><div class="grow"><div style="font-weight:600">${l}</div><div class="tiny muted">${d}</div>${time&&r[k]?`<input class="in" type="time" id="gs-${time}" value="${r[time]}" style="margin-top:6px;max-width:140px">`:''}</div><button class="btn sm ${r[k]?'primary':''}" data-act="gym-rem" data-v="${k}">${r[k]?'On':'Off'}</button></div>`;
   openModal(sheetHead('Gym settings')+`
     <label class="f">Workout program</label><div class="seg" style="display:flex">${[['inbody','Lean 7'],['five','5-day'],['trainer','Gym’s'],['plan','6-month']].map(([k,l])=>`<button style="flex:1;padding:5px 4px" data-act="gym-prog" data-v="${k}" aria-pressed="${gymProg()===k}">${l}</button>`).join('')}</div>
-    <div class="tiny muted" style="margin-top:6px">${gymProg()==='inbody'?'For fat loss and a lean, athletic build: 4 gym days (Tue–Fri) of 3 × 15 with weights plus an incline walk, the school ground on Sat and Sun (runs, bodyweight circuit, core), and Monday rest or an easy recovery walk.':gymProg()==='five'?'Five gym days built from your gym’s circuits plus legs, cardio and core. Weekends: use the home workouts.':gymTrainer()?'Day 1–6 exactly as on your gym’s sheet, in order, whenever you can train.':'The 24-week plan from the fat loss guide, in order: full body, then upper/lower, then running.'} Each program remembers where you are.</div>
+    <div class="tiny muted" style="margin-top:6px">${gymProg()==='inbody'?'For fat loss and a lean, athletic build: 4 gym workouts (chest & arms, legs, back, full body) of 3 × 15 with weights plus an incline walk, and 2 ground workouts (runs + circuit, steady run + core). Do them in order on whatever days you can go. The recovery walk is optional.':gymProg()==='five'?'Five gym days built from your gym’s circuits plus legs, cardio and core. Weekends: use the home workouts.':gymTrainer()?'Day 1–6 exactly as on your gym’s sheet, in order, whenever you can train.':'The 24-week plan from the fat loss guide, in order: full body, then upper/lower, then running.'} Each program remembers where you are.</div>
     ${gymTrainer()?`<label class="f" for="gs-rounds">Rounds per circuit</label><input class="in num" id="gs-rounds" type="number" min="1" max="6" value="${g.rounds||3}" style="max-width:120px">`:''}
     <label class="f" for="gs-start">Weight plan start date</label><input class="in" type="date" id="gs-start" value="${g.start}">
     <div class="tiny muted" style="margin-top:4px">Only used for your weight targets and weigh-in reminders, not for workouts.</div>
@@ -2412,8 +2440,10 @@ const GP={tick:0,lastPhase:null};
 function gymSteps(x){
   const st=[];
   const isC=it=>it.sets&&!it.wu;
-  if(x.circuit){const f=x.items.findIndex(isC);x.items.forEach((it,i)=>{if(!isC(it)&&i<f)st.push({i,s:0})});for(let r=0;r<x.circuit;r++)x.items.forEach((it,i)=>{if(isC(it))st.push({i,s:r})});x.items.forEach((it,i)=>{if(!isC(it)&&i>f)st.push({i,s:0})})}
-  else x.items.forEach((it,i)=>{const n=it.sets||1;for(let s=0;s<n;s++)st.push({i,s})});
+  const w0=x.items.findIndex(it=>it.wu); if(w0>=0) st.push({i:w0,s:0,wu:true}); // the whole warm-up is one step
+  const its=x.items.map((it,i)=>[it,i]).filter(([it])=>!it.wu);
+  if(x.circuit){const f=x.items.findIndex(isC);its.forEach(([it,i])=>{if(!isC(it)&&i<f)st.push({i,s:0})});for(let r=0;r<x.circuit;r++)its.forEach(([it,i])=>{if(isC(it))st.push({i,s:r})});its.forEach(([it,i])=>{if(!isC(it)&&i>f)st.push({i,s:0})})}
+  else its.forEach(([it,i])=>{const n=it.sets||1;for(let s=0;s<n;s++)st.push({i,s})});
   return st;
 }
 const gymByKey=k=>String(k).startsWith('h:')?gymHome(String(k).slice(2)):gymSeq(+k);
@@ -2421,7 +2451,8 @@ const gymByKey=k=>String(k).startsWith('h:')?gymHome(String(k).slice(2)):gymSeq(
 function gymStart(key){
   gymInit();key=String(key);const x=gymByKey(key); if(!x) return;
   const go=()=>{
-    if(!S.gym.cur||S.gym.cur.key!==key) S.gym.cur={key,seq:x.home?null:x.seq,home:x.home||null,started:Date.now(),at:0,restEnd:0,tm:null,items:x.items.map(it=>({ex:it.ex,sets:[...Array(it.sets||1)].map(()=>({w:it.kg?String(it.kg):'',r:'',done:false}))}))};
+    if(!S.gym.cur||S.gym.cur.key!==key) S.gym.cur={key,seq:x.home?null:x.seq,home:x.home||null,started:Date.now(),at:0,restEnd:0,tm:null,items:x.items.map(it=>({ex:it.ex,sets:[...Array(it.sets||1)].map(()=>({w:it.kg?String(it.kg):'',r:'',done:false}))})),wu1:1};
+    {const c0=S.gym.cur;if(!c0.wu1){const st=gymSteps(x),k=st.findIndex(z=>!c0.items[z.i].sets[z.s].done);c0.at=k<0?st.length-1:k;c0.wu1=1}} // the warm-up used to be one step per move
     Store.mark('gym'); closeModal();
     let el=$('#gymplay'); if(!el){el=document.createElement('div');el.id='gymplay';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el)}
     el.classList.add('open');document.body.classList.add('modal-open','gp-open');
@@ -2454,7 +2485,8 @@ function gpNotify(){
     let timerEnd=0;const tm=c.tm&&c.tm.i===st.i&&c.tm.run?c.tm:null;
     if(tm){const tot=t==='interval'?it.rounds*(it.work+it.rest):(it.mins||0)*60;timerEnd=Math.round(tm.from+(tot-tm.acc)*1000)}
     if(c.hold&&c.hold.end>now) timerEnd=c.hold.end;
-    js=JSON.stringify({title:x.emoji+' '+x.title,ex:EX[it.ex].n,detail,next:nextIt?EX[nextIt.ex].n:'',restEnd:c.restEnd>now?c.restEnd:0,timerEnd,started:c.started,
+    if(st.wu) detail='Loosen up · '+x.items.filter(z=>z.wu&&z.sets).length+' moves';
+    js=JSON.stringify({title:x.emoji+' '+x.title,ex:st.wu?'Warm-up':EX[it.ex].n,detail,next:nextIt?EX[nextIt.ex].n:'',restEnd:c.restEnd>now?c.restEnd:0,timerEnd,started:c.started,
       step:steps.filter(z=>c.items[z.i].sets[z.s].done).length,steps:steps.length});
   }
   if(js===GP.notified) return; GP.notified=js;
@@ -2472,7 +2504,11 @@ function gpRenderInner(){
   const nextSt=steps.slice(c.at+1).find(z=>!c.items[z.i].sets[z.s].done),nextIt=nextSt?x.items[nextSt.i]:null;
   const itemIdx=x.items.indexOf(it)+1,doneN=steps.filter(z=>c.items[z.i].sets[z.s].done).length,prog=Math.max(doneN,c.at);
   let work='';
-  if(t==='time'||t==='interval'){
+  const wuIts=x.items.filter(z=>z.wu),wuOn=!!st.wu,wuDone=wuOn&&log.sets[0].done;
+  if(wuOn){
+    work=`<div class="gwu-list">${wuIts.map((z,k)=>`<div class="gwu-row"><span class="num tiny">${k+1}</span><span class="grow"><b style="font-weight:600">${esc(EX[z.ex].n)}</b></span><span class="tiny muted">${esc(z.mins?z.mins+' min':z.reps)}</span></div>`).join('')}</div>
+      <button class="btn ${wuDone?'':'primary'}" data-act="gp-wu" style="width:100%;margin-top:12px">${I.check} ${wuDone?'Warm-up done':'Warm-up done · start exercising'}</button>`;
+  } else if(t==='time'||t==='interval'){
     const tm=c.tm&&c.tm.i===st.i?c.tm:null;
     work=`<div class="gtimer"><div class="gtimer-l" id="gp-tl">${t==='interval'?`${it.rounds} rounds · ${it.work}s hard / ${it.rest}s easy`:'Target '+it.mins+' min'}</div><div class="gtimer-v num" id="gp-tv">${t==='interval'?mmss(it.work):mmss(it.mins*60)}</div>
       <div class="row" style="justify-content:center;gap:8px"><button class="btn" data-act="gp-timer">${tm&&tm.run?I.pause+' Pause':I.play+' '+(tm?'Resume':'Start')}</button>${tm?`<button class="btn" data-act="gp-timer-reset">Reset</button>`:''}<button class="btn primary" data-act="gp-set" data-i="${st.i}" data-s="0">${I.check} ${log.sets[0].done?'Done':'Mark done'}</button></div></div>`;
@@ -2487,11 +2523,11 @@ function gpRenderInner(){
   el.innerHTML=`<div class="gp-wrap">
     <div class="gp-top"><button class="icon-btn" data-act="gp-close" aria-label="Close">${I.x}</button><div class="grow" style="min-width:0"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.emoji} ${esc(x.title)}</div>${x.home?'':`<div class="gwh-pill">${esc(x.label)}</div>`}<div class="tiny muted"><span id="gp-clock" class="num">${mmss((Date.now()-c.started)/1000)}</span> · step ${c.at+1} of ${steps.length} · ${doneN} done</div></div><button class="icon-btn" data-act="gp-discard" aria-label="Discard workout" title="Discard workout">${I.trash}</button><button class="btn sm primary" data-act="gp-finish">Finish</button></div>
     <div class="gp-bar"><i style="width:${prog/steps.length*100}%"></i></div>
-    <div class="gp-name"><div class="tiny muted" style="font-weight:700;letter-spacing:.06em">${it.wu?'WARM-UP '+itemIdx+' OF '+x.items.filter(z=>z.wu).length:'EXERCISE '+(itemIdx-x.items.filter(z=>z.wu).length)+' OF '+x.items.filter(z=>!z.wu).length+(x.circuit&&it.sets?' · ROUND '+(st.s+1)+' OF '+x.circuit:'')}</div><h2>${esc(e.n)}</h2><div class="small muted">${esc(gymItemLine(it))}${lastSet&&t==='reps'&&lastSet.w?` · last time ${lastSet.w} kg × ${lastSet.r}`:''}</div></div>
-    ${NATIVE&&vidList()[vidKey(it.ex)]?exVideoHTML(it.ex):''}
+    <div class="gp-name">${wuOn?`<div class="tiny muted" style="font-weight:700;letter-spacing:.06em">WARM-UP · ${wuIts.filter(z=>z.sets).length} MOVES · ABOUT 8 MIN</div><h2>Warm-up</h2><div class="small muted">Loosen up from neck to ankles before you lift. Do the moves in order, then tap done.</div>`:`<div class="tiny muted" style="font-weight:700;letter-spacing:.06em">${'EXERCISE '+(itemIdx-wuIts.length)+' OF '+x.items.filter(z=>!z.wu).length+(x.circuit&&it.sets?' · ROUND '+(st.s+1)+' OF '+x.circuit:'')}</div><h2>${esc(e.n)}</h2>${e.m?`<div class="small gmline">Works: ${esc(e.m)}</div>`:''}<div class="small muted">${esc(gymItemLine(it))}${lastSet&&t==='reps'&&lastSet.w?` · last time ${lastSet.w} kg × ${lastSet.r}`:''}</div>`}</div>
+    ${!wuOn&&NATIVE&&vidList()[vidKey(it.ex)]?exVideoHTML(it.ex):''}
     <div class="${rest?'gp-locked':''}" ${rest?'inert aria-disabled="true"':''}>${work}</div>
     ${rest?`<div class="gp-rest" id="gp-restcard" role="timer" aria-live="off"><div class="tiny" style="font-weight:700;letter-spacing:.1em">REST</div><div class="gp-rest-v num" id="gp-rv">${mmss((c.restEnd-Date.now())/1000)}</div><div class="gp-rest-bar"><i id="gp-rb" style="width:${Math.max(0,Math.min(100,(c.restEnd-Date.now())/(c.restLen||1)/10))}%"></i></div><div class="small muted">Up next: ${esc(e.n)}${(it.sets||1)>1?' · '+(x.circuit?'round ':'set ')+(st.s+1)+' of '+it.sets:''}</div><div class="row" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn sm" data-act="gp-rest" data-v="-15">−15s</button><button class="btn sm" data-act="gp-rest" data-v="15">+15s</button><button class="btn sm primary" data-act="gp-rest" data-v="0">Skip rest</button></div><div class="tiny muted" style="margin-top:8px">The exercise unlocks when the rest ends or you skip it.</div></div>`:''}
-    <details class="gcue"><summary>How to do it${EXDEMO[it.ex]?' · pictures':''}${NATIVE&&!vidList()[vidKey(it.ex)]&&!['time','interval'].includes(t)?' · add your video':''}</summary>${['time','interval'].includes(t)?'':exDemoHTML(it.ex,!!(NATIVE&&vidList()[vidKey(it.ex)]))}${exHowHTML(it.ex)}</details>
+    ${wuOn?'':`<details class="gcue"><summary>How to do it${EXDEMO[it.ex]?' · pictures':''}${NATIVE&&!vidList()[vidKey(it.ex)]&&!['time','interval'].includes(t)?' · add your video':''}</summary>${['time','interval'].includes(t)?'':exDemoHTML(it.ex,!!(NATIVE&&vidList()[vidKey(it.ex)]))}${exHowHTML(it.ex)}</details>`}
     <div class="gp-nav${rest?' gp-locked':''}" ${rest?'inert':''}><button class="btn" data-act="gp-move" data-v="-1" ${c.at===0?'disabled':''}>${I.left} Back</button><div class="grow tiny muted" style="text-align:center">${nextIt?'Next: '+esc(EX[nextIt.ex].n):c.at+1>=steps.length?'Last one!':'Everything else is done'}</div><button class="btn${nextIt?'':' primary'}" data-act="gp-move" data-v="1">${!nextIt&&c.at+1>=steps.length?'Finish':c.items[st.i].sets[st.s].done?'Next':'Skip'} ${I.right}</button></div>
   </div>`;
 }
@@ -2856,6 +2892,10 @@ ui(async e=>{
     case 'gp-fin': {const c=S.gym.cur;if(v==='all')gymSteps(gpSess()).forEach(z=>{const set=c.items[z.i].sets[z.s];if(!set.done){gpFill(z.i,z.s);set.done=true}});closeModal();gpFinish();break}
     case 'gp-done': S.gym.cur=null; Store.mark('gym'); gpClose(); break;
     case 'gp-set': if(gpResting())break; gpSetDone(+el.dataset.i,+el.dataset.s); break;
+    case 'gp-wu': if(gpResting())break; {const c=S.gym.cur,x=gpSess(),w0=x.items.findIndex(z=>z.wu);if(w0<0)break;const on=!c.items[w0].sets[0].done;
+      x.items.forEach((z,i)=>{if(z.wu)c.items[i].sets.forEach(q=>q.done=on)});c.restEnd=0;
+      if(on){const st=gymSteps(x),nx=st.findIndex(z=>!c.items[z.i].sets[z.s].done);if(nx<0){Store.mark('gym');gpFinish();break}c.at=nx;toast('Warm-up done')}
+      Store.mark('gym');gpRender();break}
     case 'gp-move': if(gpResting())break; {const c=S.gym.cur,st=gymSteps(gpSess());c.restEnd=0;if(+v>0){if(c.at+1>=st.length){gpFinishAsk();break}c.at++}else c.at=Math.max(0,c.at-1);Store.mark('gym');gpRender();break}
     case 'gp-rest': {const c=S.gym.cur;if(+v===0)c.restEnd=0;else{c.restEnd=Math.max(Date.now(),c.restEnd+ +v*1000);if(+v>0)c.restLen=(c.restLen||0)+ +v}if(c.restEnd<=Date.now())c.restEnd=0;gpRender();break}
     case 'gp-timer': {const c=S.gym.cur,st=gymSteps(gpSess())[c.at],now=Date.now();GP.lastPhase=null;
