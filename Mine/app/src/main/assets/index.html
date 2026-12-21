@@ -1667,7 +1667,7 @@ function upcomingAlarms(fromMs,toMs){
   if(modOn('gym')&&S.gym){const r=S.gym.rem,at=(d,t,plus)=>{const [hh,mm]=(t||'07:00').split(':').map(Number);const x=new Date(d);x.setHours(hh,mm+(plus||0),0,0);return x};
     const nx=gymNext();
     days.forEach(d=>{const s=ymd(d),w=gymWeek(s);
-      const nd=nx; // gymNext already steps past the optional walk
+      const nd=nx;
       if(r.workout&&nd&&!S.gym.logs.some(l=>l.date===s))push('g:w@'+s,'gym','',nd.emoji+' '+nd.title,'Next workout · '+nd.label+'. Away from the gym? Do a home workout.',at(d,r.workoutTime));
       if(w<1||w>24)return;
       if(r.weigh&&[1,3,5].includes(d.getDay()))push('g:kg@'+s,'gym','','⚖️ Weigh-in','After the toilet, before food. Log it in Gym.',at(d,r.weighTime));
@@ -1927,7 +1927,7 @@ function gymWeekTip(w){
       5:'Weeks 5–6: rest drops to 45 seconds. Keeping your heart rate up between sets burns more fat.',
       7:'Weeks 7–11: keep adding weight whenever 3 × 15 feels clean. 25-minute finisher. A smaller waist matters more than the scale.',
       12:'Deload week: the same 3 × 15 at about 80% of your weights, so your body can recover.',
-      13:'From week 13: the same 3 × 15 with heavier weights and a 30-minute finisher; the weekend runs are at their hardest.'};
+      13:'From week 13: the same 3 × 15 with heavier weights and a 30-minute finisher; keep the incline walk brisk.'};
     const k=lv.deload?12:w<=2?1:w<=4?3:w<=6?5:w<=11?7:13;
     return 'Week '+w+' · '+lv.name+'. '+t[k]+' High reps, short rests and eating a little less than you burn make you lean and athletic, not bulky. Aim for '+steps.toLocaleString('en-IN')+' steps a day.';}
   if(gymWeekly()){const lv=fiveLevel(w),steps=w<=2?7000:w<=4?8000:10000;
@@ -2037,6 +2037,8 @@ const fiveWeek=()=>Math.floor(gymPos()/(gymRot()?gymRotLen():7))+1;
 // 7 days, Tue first: 4 gym days (Tue–Fri) of 3 × 15 with weights and short rests, then an incline-walk finisher;
 // Sat and Sun at the school ground (no equipment); Mon is rest or an easy recovery walk + stretching.
 const INBODY={date:'2026-11-15',w:96.9,bf:33.6,fat:32.5,smm:36.8,vf:13,bmr:1760,score:67};
+// The week you do: the first three workouts, then the same three again (6 a week, on whatever days you go)
+const IBR=[0,1,2,0,1,2];
 const INB=[
   {n:'Chest, shoulders & arms',e:'💪',s:'Chest',day:'Tue',x:[['incline-db-press'],['db-bench'],['db-shoulder-press'],['lateral-raise'],['triceps-pushdown'],['oh-triceps'],['cable-crunch']]},
   {n:'Legs & core',e:'🦵',s:'Legs',day:'Wed',x:[['goblet-squat'],['db-rdl'],['walking-lunge','15 per leg'],['leg-curl'],['leg-extension'],['calf-raise'],['woodchop','15 per side']]},
@@ -2066,7 +2068,7 @@ function ibKg(ex,w,seq){
   const [start,inc,step,max]=t,dn=x=>Math.floor(x/step+1e-9)*step,r=x=>Math.round(x*100)/100;
   let kg=Math.min(max,dn(start+inc*(w-1-(w>12)-(w>18))));
   let last=null;
-  S.gym.logs.forEach(l=>{if(l.prog!=='inbody'||l.seq==null||!(l.seq<seq)||ibDeloadW(Math.floor(l.seq/7)+1))return;
+  S.gym.logs.forEach(l=>{if(l.prog!=='inbody'||l.seq==null||!(l.seq<seq)||ibDeloadW(Math.floor(l.seq/IBR.length)+1))return;
     const it=(l.items||[]).find(z=>z.ex===ex&&z.sets&&z.sets.some(q=>+q.w>0));
     if(it&&(!last||l.seq>last.seq))last={seq:l.seq,sets:it.sets}});
   if(last){const lw=Math.max(...last.sets.map(q=>+q.w||0)),top=last.sets.filter(q=>+q.w===lw);
@@ -2086,7 +2088,7 @@ function ibLevel(w){
   return L('Lean and athletic',{rest:45,fin:30,heavy:true});
 }
 const gymLevel=w=>gymProg()==='inbody'?ibLevel(w):fiveLevel(w);
-function inbodyDay(d,w){
+function inbodyDay(d,w,seq){
   const f=INB[d],lv=ibLevel(w),R=3;
   const iv=(r,a,b,what,rec)=>({ex:'run-int',type:'interval',rounds:r,work:a,rest:b,note:`${r} × ${a%60?a+' s':a/60+' min'} ${what} / ${b%60?b+' s':b/60+' min'} ${rec}`});
   const cool={ex:'walk',mins:5,note:'5 min easy walk around the ground to cool down'};
@@ -2116,7 +2118,7 @@ function inbodyDay(d,w){
       note:'Optional. Full rest is fine: recovery is when your body adjusts. If you feel like moving, do an easy walk and loosen up. Sleep 7–8 hours and keep your protein up. It’s skipped unless you pick it.'};
   }
   // Tue–Fri at the gym: 3 × 15 with weights, short rests, then an incline walk to burn fat
-  const seq=(w-1)*7+d;
+  if(seq==null) seq=(w-1)*IBR.length+d;
   const items=f.x.map(([ex,reps])=>({ex,sets:lv.sets,reps:reps||lv.reps,rest:lv.rest,kg:ibKg(ex,w,seq),ea:IBKG[ex]&&IBKG[ex][4]?1:0}))
     .concat([{ex:'incline-walk',mins:lv.fin,note:`${lv.fin} min incline walk (incline 8–12, 4.5–5.5 km/h), or a slow jog`}]);
   return {kind:'gym',title:f.n,emoji:f.e,circuit:0,items,
@@ -2138,8 +2140,8 @@ function fiveDay(d,w){
 const gymProg=()=>['inbody','five','trainer','plan'].includes(S.gym.program)?S.gym.program:'inbody';
 const gymTrainer=()=>gymProg()==='trainer';
 const gymRot=()=>gymProg()!=='plan'; // programs that repeat Day 1…N
-const gymRotLen=()=>gymProg()==='five'?5:gymProg()==='inbody'?7:6; // the lean plan is a full week; the gym's circuit repeats 6 days
-const GPROG_N={inbody:'Lean 7-day plan',five:'5-day plan',trainer:'Gym’s circuit',plan:'6-month guide'};
+const gymRotLen=()=>gymProg()==='five'?5:gymProg()==='inbody'?IBR.length:6; // the lean plan is a full week; the gym's circuit repeats 6 days
+const GPROG_N={inbody:'Lean 3 × 2 plan',five:'5-day plan',trainer:'Gym’s circuit',plan:'6-month guide'};
 const gymWeekly=()=>['five','inbody'].includes(gymProg()); // plans that build up week by week
 const gymProgDay=(w,dow)=>gymTrainer()?trainerDay(w,dow):gymDay(w,dow);
 const GNUTR=w=>w===12?{k:2500,p:150,f:70,c:290}:w<=8?{k:2100,p:150,f:60,c:240}:w<=16?{k:2000,p:150,f:55,c:225}:{k:1900,p:145,f:55,c:205};
@@ -2161,16 +2163,22 @@ const GMOTIV=['Day one. You don’t need to be great to start, but you need to s
 /* ================= gym: data helpers ================= */
 function gymDefaults(){
   const d=new Date(),m=addDays(d,(8-d.getDay())%7); // next Monday, or today if it is Monday
-  return {start:ymd(m),program:'inbody',v2:1,v3:1,v4:1,rounds:3,pos:{inbody:0,five:0,trainer:0,plan:0},startW:96,goalW:81,logs:[],body:[],cur:null,
+  return {start:ymd(m),program:'inbody',v2:1,v3:1,v4:1,v5:1,rounds:3,pos:{inbody:0,five:0,trainer:0,plan:0},startW:96,goalW:81,logs:[],body:[],cur:null,
     rem:{workout:true,workoutTime:'08:30',weigh:true,weighTime:'07:00',waist:true,photo:true,weekly:true}};
 }
 function gymInit(){
-  const d=gymDefaults(),old=S.gym&&!S.gym.v2,old3=S.gym&&!S.gym.v3,old4=S.gym&&!S.gym.v4;S.gym=Object.assign(d,S.gym||{});S.gym.rem=Object.assign(d.rem,S.gym.rem||{});S.gym.pos=Object.assign({inbody:0,five:0,trainer:0,plan:0},S.gym.pos||{});
+  const d=gymDefaults(),old=S.gym&&!S.gym.v2,old3=S.gym&&!S.gym.v3,old4=S.gym&&!S.gym.v4,old5=S.gym&&!S.gym.v5;S.gym=Object.assign(d,S.gym||{});S.gym.rem=Object.assign(d.rem,S.gym.rem||{});S.gym.pos=Object.assign({inbody:0,five:0,trainer:0,plan:0},S.gym.pos||{});
   if(old){S.gym.v2=1;S.gym.program='five'} // move existing data onto the 5-day plan once
   if(old3){S.gym.v3=1;S.gym.program='inbody'} // then onto the 4 + 2 plan from the InBody scan
   if(old4){S.gym.v4=1;const m=x=>Math.floor(x/6)*7+x%6; // the 4 + 2 plan (6 days) became the 7-day plan: renumber its workouts
     S.gym.pos.inbody=m(S.gym.pos.inbody||0);S.gym.logs.forEach(l=>{if(l.prog==='inbody'&&l.seq!=null)l.seq=m(l.seq)});
     const c=S.gym.cur;if(c&&!c.home&&c.seq!=null&&gymProg()==='inbody'){c.seq=m(c.seq);c.key=String(c.seq)}}
+  if(old5){S.gym.v5=1; // the 7-workout week became Chest, Legs, Back twice: renumber, past the first three = start of the second half
+    const m=x=>{const d=x%7;return Math.floor(x/7)*6+Math.min(d,3)};
+    S.gym.pos.inbody=m(S.gym.pos.inbody||0);
+    // workouts that are gone (full body, ground days, walk) keep their order for the kg history but don't count as done
+    S.gym.logs.forEach(l=>{if(l.prog==='inbody'&&l.seq!=null)l.seq=l.seq%7<3?m(l.seq):Math.floor(l.seq/7)*6+2.5});
+    const c=S.gym.cur;if(c&&!c.home&&c.seq!=null&&gymProg()==='inbody'){if(c.seq%7<3){c.seq=m(c.seq);c.key=String(c.seq)}else S.gym.cur=null}}
   if(S.gym.cur&&S.gym.cur.key==null) S.gym.cur=null; // workouts started before they were ordered by number
 }
 // Calendar weeks since the start date; only weight targets and weigh-ins use dates
@@ -2179,7 +2187,7 @@ const gymPos=()=>S.gym.pos[gymProg()]||0;
 // Workout number i in the program's order, with no dates: the trainer's Day 1–6 on repeat, or the guide's 24 weeks × 7 days
 function gymSeq(i){return withWarmup(gymSeqRaw(i))}
 function gymSeqRaw(i){
-  if(gymRot()){const L=gymRotLen(),d=((i%L)+L)%L;return Object.assign({seq:i,label:gymWeekly()?'Week '+(Math.floor(i/L)+1):'Day '+(d+1),short:gymProg()==='inbody'?INB[d].s:null,week:Math.floor(i/L)+1},gymProg()==='inbody'?inbodyDay(d,Math.floor(i/L)+1):gymProg()==='five'?fiveDay(d,Math.floor(i/L)+1):trainerDay(1,d+1))}
+  if(gymRot()){const L=gymRotLen(),d=((i%L)+L)%L;return Object.assign({seq:i,label:gymWeekly()?'Week '+(Math.floor(i/L)+1):'Day '+(d+1),short:gymProg()==='inbody'?INB[IBR[d]].s:null,week:Math.floor(i/L)+1},gymProg()==='inbody'?inbodyDay(IBR[d],Math.floor(i/L)+1,i):gymProg()==='five'?fiveDay(d,Math.floor(i/L)+1):trainerDay(1,d+1))}
   if(i<0||i>=168) return null;
   const w=Math.floor(i/7)+1,d=i%7;return Object.assign({seq:i,label:'Week '+w+' · Day '+(d+1),week:w},gymDay(w,[1,2,3,4,5,6,0][d]));
 }
@@ -2193,8 +2201,7 @@ function withWarmup(x){
   if(x.kind==='gym') wu.push({ex:'warmup-bike',mins:3,note:'3 min easy bike to finish the warm-up',wu:true});
   return Object.assign({},x,{items:wu.concat(items)});
 }
-// The recovery walk is optional: it never holds up the next workout
-const gymNext=()=>{const p=gymPos();if(gymProg()==='inbody'&&p%7===6&&!gymSeqDone(p))return gymSeq(p+1);return gymSeq(p)};
+const gymNext=()=>gymSeq(gymPos());
 const gymSeqDone=i=>S.gym.logs.some(l=>l.seq===i&&l.prog===gymProg());
 const gymKey=x=>x.home?'h:'+x.home:String(x.seq);
 // For days at home or travelling: mostly running and cardio, a little bodyweight work. The gym workout stays next in line.
@@ -2419,8 +2426,8 @@ function gymSettingsRead(){const g=S.gym,v=id=>{const e=$('#'+id);return e?e.val
 function gymSettingsSheet(){
   const g=S.gym,r=g.rem,tg=(k,l,d,time)=>`<div class="row" style="padding:8px 0;align-items:flex-start"><div class="grow"><div style="font-weight:600">${l}</div><div class="tiny muted">${d}</div>${time&&r[k]?`<input class="in" type="time" id="gs-${time}" value="${r[time]}" style="margin-top:6px;max-width:140px">`:''}</div><button class="btn sm ${r[k]?'primary':''}" data-act="gym-rem" data-v="${k}">${r[k]?'On':'Off'}</button></div>`;
   openModal(sheetHead('Gym settings')+`
-    <label class="f">Workout program</label><div class="seg" style="display:flex">${[['inbody','Lean 7'],['five','5-day'],['trainer','Gym’s'],['plan','6-month']].map(([k,l])=>`<button style="flex:1;padding:5px 4px" data-act="gym-prog" data-v="${k}" aria-pressed="${gymProg()===k}">${l}</button>`).join('')}</div>
-    <div class="tiny muted" style="margin-top:6px">${gymProg()==='inbody'?'For fat loss and a lean, athletic build: 4 gym workouts (chest & arms, legs, back, full body) of 3 × 15 with weights plus an incline walk, and 2 ground workouts (runs + circuit, steady run + core). Do them in order on whatever days you can go. The recovery walk is optional.':gymProg()==='five'?'Five gym days built from your gym’s circuits plus legs, cardio and core. Weekends: use the home workouts.':gymTrainer()?'Day 1–6 exactly as on your gym’s sheet, in order, whenever you can train.':'The 24-week plan from the fat loss guide, in order: full body, then upper/lower, then running.'} Each program remembers where you are.</div>
+    <label class="f">Workout program</label><div class="seg" style="display:flex">${[['inbody','Lean 3×2'],['five','5-day'],['trainer','Gym’s'],['plan','6-month']].map(([k,l])=>`<button style="flex:1;padding:5px 4px" data-act="gym-prog" data-v="${k}" aria-pressed="${gymProg()===k}">${l}</button>`).join('')}</div>
+    <div class="tiny muted" style="margin-top:6px">${gymProg()==='inbody'?'For fat loss and a lean, athletic build: 3 gym workouts (chest, shoulders & arms; legs & core; back & biceps), each 3 × 15 with weights and an incline walk, then the same three again: 6 a week, in order, on whatever days you go.':gymProg()==='five'?'Five gym days built from your gym’s circuits plus legs, cardio and core. Weekends: use the home workouts.':gymTrainer()?'Day 1–6 exactly as on your gym’s sheet, in order, whenever you can train.':'The 24-week plan from the fat loss guide, in order: full body, then upper/lower, then running.'} Each program remembers where you are.</div>
     ${gymTrainer()?`<label class="f" for="gs-rounds">Rounds per circuit</label><input class="in num" id="gs-rounds" type="number" min="1" max="6" value="${g.rounds||3}" style="max-width:120px">`:''}
     <label class="f" for="gs-start">Weight plan start date</label><input class="in" type="date" id="gs-start" value="${g.start}">
     <div class="tiny muted" style="margin-top:4px">Only used for your weight targets and weigh-in reminders, not for workouts.</div>
