@@ -2213,6 +2213,11 @@ function gymHomeRaw(k){
     :w<=8?{ex:'jog',type:'interval',rounds:Math.round(mins/3),work:120,rest:60,note:Math.round(mins/3)+' × 2 min jog + 1 min walk'}
     :{ex:'jog',mins,note:mins+' min easy run; walk when you need to'};
   const tail='Your gym workout stays next in line for when you’re back.';
+  // lean plan: one home workout, mostly running, a few minutes of bodyweight work at the end
+  if(gymProg()==='inbody'){const m=w<=2?20:w<=6?25:w<=12?30:35;
+    return {home:'run',kind:'home',label:'Home · running',title:'Home run',emoji:'🏃',circuit:2,items:[{ex:'walk',mins:5,note:'5 min brisk walk to warm up'},run(m),
+      {ex:'bw-squat',sets:2,reps:'15',rest:0},{ex:'push-up',sets:2,reps:w<=2?'8 (knees if needed)':'12',rest:0},{ex:'plank',sets:2,reps:w<=2?'20 sec':w<=6?'30 sec':'45 sec',rest:0},
+      {ex:'walk',mins:5,note:'5 min easy walk to cool down'}],note:'Mostly running: '+m+' minutes, walking whenever you need to, then 2 quick rounds of squats, push-ups and plank. No equipment. '+tail}}
   if(k==='cardio'){const m=w<=2?24:w<=6?30:w<=12?35:40;
     return {home:'cardio',kind:'home',label:gymProg()==='inbody'?'Home · running':'Home / travel · week '+w,title:'Cardio only',emoji:'🏃',items:[{ex:'walk',mins:5,note:'5 min easy walk to warm up'},run(m),{ex:'walk',mins:10,note:'10 min easy walk to cool down'}],note:'No space to run? Brisk walk or cycle for the same time. '+tail}}
   const R=lv.rounds,m=w<=2?15:w<=6?18:w<=12?20:25,hard=w>12;
@@ -2241,7 +2246,7 @@ const MGRP=[['Chest',/chest/i],['Shoulders',/shoulder/i],['Triceps',/tricep/i],[
 function exGroups(k){const m=(EX[k]&&EX[k].m)||'';if(['time','interval'].includes(exType(k)))return /heart/i.test(m)?['Cardio']:[];return MGRP.map(([g,r])=>{const f=m.search(r);return f<0?null:[g,f]}).filter(Boolean).sort((a,b)=>a[1]-b[1]).map(z=>z[0]).filter((g,i,a)=>a.indexOf(g)===i)}
 // Score each group by sets: full for the main muscle, half for the others
 function musScore(list){const sc={};list.forEach(([ex,n])=>exGroups(ex).forEach((g,j)=>{sc[g]=(sc[g]||0)+(j?.5:1)*n}));return sc}
-function sessMuscles(x){if(x.kind==='walk')return [];const sc=musScore(x.items.filter(it=>!it.wu).map(it=>[it.ex,it.sets||1]));return Object.keys(sc).sort((a,b)=>sc[b]-sc[a])}
+function sessMuscles(x){if(x.kind==='walk')return [];const sc=musScore(x.items.filter(it=>!it.wu).map(it=>[it.ex,it.sets||(it.mins?it.mins/5:it.rounds||1)]));return Object.keys(sc).sort((a,b)=>sc[b]-sc[a])}
 function musChips(x){const g=sessMuscles(x);if(!g.length)return '';
   return `<div class="gmus"><span class="tiny muted">Trains</span>${g.map((m,i)=>`<span class="chip${i<3&&m!=='Cardio'?' on':''}">${m==='Cardio'?'❤️ ':''}${esc(m)}</span>`).join('')}</div>`}
 // What you've worked in the last 7 days, so you can pick a workout for what's been missed
@@ -2299,11 +2304,11 @@ function ibHero(nx){
 // The 3 gym workouts in the order they come next, starting from position p
 const ibUpcoming=p=>[0,1,2].map(k=>gymSeq(p+k));
 function ibOtherList(nx){
-  const row=(x,v)=>`<button class="gitem" data-act="gym-day" data-v="${v}"><span class="gnum">${x.emoji}</span><span class="grow" style="min-width:0"><b>${esc(x.title)}</b><span class="tiny muted">${esc(x.items.filter(i=>!i.wu&&(i.sets||x.home)).map(i=>i.sets?EX[i.ex].n:(i.note||EX[i.ex].n)).join(' · '))}</span>${sessMuscles(x).length?`<span class="tiny gmline">${esc(sessMuscles(x).filter(m=>m!=='Cardio').slice(0,4).join(', '))}</span>`:''}</span>${I.right}</button>`;
+  const row=(x,v)=>`<button class="gitem" data-act="gym-day" data-v="${v}"><span class="gnum">${x.emoji}</span><span class="grow" style="min-width:0"><b>${esc(x.title)}</b><span class="tiny muted">${esc(x.items.filter(i=>!i.wu&&(i.sets||x.home)).map(i=>i.sets?EX[i.ex].n:(i.note||EX[i.ex].n)).join(' · '))}</span>${sessMuscles(x).length?`<span class="tiny gmline">${esc(sessMuscles(x).filter(m=>x.home||m!=='Cardio').slice(0,4).join(', '))}</span>`:''}</span>${I.right}</button>`;
   return `<div class="panel"><h3>Or pick another</h3><p class="small muted" style="margin:6px 0 2px">Tap one to see every exercise and start it. Doing a gym one moves your next workout along.</p>
     <div class="tiny" style="font-weight:700;margin:12px 0 2px;letter-spacing:.06em">AT THE GYM</div>${ibUpcoming(nx.seq).slice(1).map(x=>row(x,x.seq)).join('')}
-    <div class="tiny" style="font-weight:700;margin:14px 0 2px;letter-spacing:.06em">AT HOME · MOSTLY RUNNING</div>${['run','cardio'].map(k=>row(gymHome(k),'h:'+k)).join('')}
-    <p class="tiny muted" style="margin:8px 2px 0">Home workouts don’t use up your gym workout: it stays next in line.</p></div>`;
+    <div class="tiny" style="font-weight:700;margin:14px 0 2px;letter-spacing:.06em">AT HOME · MOSTLY RUNNING</div>${row(gymHome('run'),'h:run')}
+    <p class="tiny muted" style="margin:8px 2px 0">The home run doesn’t use up your gym workout: it stays next in line.</p></div>`;
 }
 function ibTodayTab(){
   const n=todayS(),nx=gymNext(),nu=GNUTR(Math.max(1,Math.min(24,gymWeek(n)))),today=S.gym.logs.filter(l=>l.date===n);
@@ -2324,7 +2329,7 @@ function ibPlanTab(){
   return inbodyPanel()+`<h3 class="gphase">Your gym workouts, in order</h3><p class="small muted" style="margin:-4px 2px 10px">Chest, Legs, Back, then start again. Go whenever you can; there are no fixed days.</p>
     ${ibUpcoming(nx.seq).map((x,k)=>gymSessCard(x,{label:k?'After that':'Next up'})).join('')}
     <h3 class="gphase">At home · mostly running</h3><p class="small muted" style="margin:-4px 2px 10px">For days you can’t get to the gym. Your gym workout stays next in line.</p>
-    ${['run','cardio'].map(k=>gymSessCard(gymHome(k))).join('')}
+    ${gymSessCard(gymHome('run'))}
     <div class="panel"><h3>How it builds up</h3><p class="small muted" style="margin:6px 0 8px">By workouts done, not by weeks. You’re on: <b>${esc(lv0.name)}</b>. The kg goes up whenever you get all 3 × 15.</p>${ladder}</div>`;
 }
 function gymTodayTab(){
